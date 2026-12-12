@@ -561,6 +561,23 @@ function banScore2(b,myTop,mineBan){
  return{s,R,wp:sg(st.s)};
 }
 window.__bpl={MD,B,BY,get S(){return S},sc:(b,s,m)=>score(b,s,m),bs:(b,t,m)=>banScore(b,t,m),render:()=>render()};
+// ===== 시즌 티어표(종합 메타) 다시 계산 =====
+// 단순 승률·사용률이 아니라 '지금 경쟁전 맵 24개에서 얼마나 자주, 얼마나 확실하게 상위 픽이 되나'로 매김.
+// 맵마다 12번째로 센 브롤러를 기준선으로 두고 그보다 얼마나 센지 합산 → 맵 몇 개에서만 반짝하는 브롤러는 덜, 여러 맵에서 꾸준히 센 브롤러는 더.
+// 맵 세기는 표본 적으면 깎은 보수적 승률 + 고수들이 그 맵에서 실제로 고르는 빈도. 그다음 전문가 티어표·SeeMeta 전체 랭크 승률로 교차 확인.
+if(MD.on){
+ const nM=MAPS.length,val={},top={};B.forEach(b=>{val[b.en]=0;top[b.en]=0});
+ MAPS.forEach((M,mi)=>{const arr=B.map(b=>{const st=MD.S[mi][b.en];return[b,st.s+clamp(st.pop,-2,2)*.09]}).sort((x,y)=>y[1]-x[1]),repl=arr[Math.min(11,arr.length-1)][1];
+  arr.forEach(([b,d],i)=>{val[b.en]+=Math.max(0,d-repl);if(i<5)top[b.en]++})});
+ const ds=B.map(b=>val[b.en]/nM),mu=ds.reduce((a,x)=>a+x,0)/ds.length,sd=Math.sqrt(ds.reduce((a,x)=>a+(x-mu)**2,0)/ds.length)||1;
+ B.forEach(b=>{const dz=(val[b.en]/nM-mu)/sd,ex=EXP[b.en],parts=[[clamp(dz,-2,3),.65]];
+  if(ex&&ex.length)parts.push([ex.reduce((a,x)=>a+x[0],0)/ex.length/1.2,.25]);
+  if(b.wr&&b.u)parts.push([clamp((b.wr-50)/2.5,-2,3),.1]);
+  const tw=parts.reduce((a,p)=>a+p[1],0);b.m=parts.reduce((a,p)=>a+p[0]*p[1],0)/tw;
+  b.topMaps=top[b.en];b.mapVal=val[b.en]/nM;b.monly=false;
+  b.spec=b.topMaps>=3&&BPV[b.lpk]!=null&&BPV[b.lpk]<=3;b.trap=(b.u||0)>=8&&b.lg>=300&&b.lwr<48.5});
+ rankMeta();
+}
 const score=(b,side,isMe)=>MD.on?score2(b,side,isMe):scoreH(b,side,isMe);
 const banScore=(b,myTop,mineBan)=>MD.on?banScore2(b,myTop,mineBan):banScoreH(b,myTop);
 // class vs class (row attacker)
@@ -598,7 +615,7 @@ if(!S.act||S[S.act[0]]?.[S.act[1]])S.act=nextAct();
 const fixAct=()=>{if(S.act&&((S.act[0]==='ub'&&!banOn())||(S.act[0]==='eb'&&!ebOn())))S.act=nextAct()};
 
 $('#upd').textContent=LIVE?`신화 이상 실전 통계 ${new Date(MT.generated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} 갱신`:(MT&&MT.basis==='all'?`신화 이상 판 모으는 중 (${(MT.hiBattles||0).toLocaleString()}/${(MT.hiMin||1500).toLocaleString()}판) · 그동안 마스터 이상 정리 데이터 사용`:`데이터 ${D.updated} 기준`);
-if(LIVE){D.sources=[['신화 이상 경쟁전 보정 승률',45,`세계·주요 서버에서 6명 모두 신화 I 이상인 경쟁전 ${MT.battles.toLocaleString()}판 (${MT.from}~${MT.to}, 최근 ${MT.windowDays}일). 같은 브롤러끼리 붙은 판은 빼고, 판수가 적으면 50%쪽으로 당겨서 계산`],['신화 이상 픽률',30,'같은 표본에서 얼마나 자주 고르는지를 등급으로 나눔'],['전문가 티어표',25,(D.sources.find(s=>s[0]==='전문가 티어표')||[,,''])[2]]];document.querySelector('#tview [data-v=hw]').textContent='신화 이상 승률';document.querySelector('#tview [data-v=wr]').textContent='참고: 전체 랭크 승률'}
+if(LIVE){D.sources=[['맵별 실전 가치 (신화 이상)',65,`6명 모두 신화 I 이상인 경쟁전 ${MT.battles.toLocaleString()}판 (${MT.from}~${MT.to}, 최근 ${MT.windowDays}일, 대부분 전설·마스터 판). 지금 경쟁전 맵마다 승률(판 수가 적으면 모드·전체 승률로 당기고 불확실한 만큼 깎음)과 고수들이 그 맵에서 고르는 빈도로 세기를 매기고, 맵마다 12번째로 센 브롤러보다 얼마나 센지를 맵 전체에 걸쳐 합산`],['SeeMeta 전체 랭크 승률',10,'다른 사이트의 대규모 경쟁전 통계로 교차 확인'],['전문가 티어표',25,(D.sources.find(s=>s[0]==='전문가 티어표')||[,,''])[2]]];document.querySelector('#tview [data-v=hw]').textContent='신화 이상 승률';document.querySelector('#tview [data-v=wr]').textContent='참고: 전체 랭크 승률'}
 $('#srcs').innerHTML=D.sources.map(([n,w,d])=>`<li><b>${esc(n)} ${w}%</b>: ${esc(d)}</li>`).join('');
 $('#srules').innerHTML=D.season.rules.map(r=>`<li>${esc(r)}</li>`).join('')+`<li><b>다음 시즌</b> ${esc(D.season.next)}</li>`;
 $('#mtitle').textContent=`이번 시즌 경쟁전 맵 ${MAPS.length}개`;
@@ -840,7 +857,7 @@ let tv='m';
 const TCOL={'S+':'#ff3d6e','S':'#ff8a1f','A':'#ffd21f','B':'#3fc46a','C':'#3a8ef0','D':'#8a94ad','E':'#6b7591','F':'#565e75'};
 function tierOf(b){if(tv==='m')return b.mt;if(tv==='wr')return b.t;if(tv==='pk')return b.pk==='-'?'F':b.pk;
  const w=b.hw;return w>=53?'S+':w>=52?'S':w>=51?'A':w>=49.5?'B':w>=47.5?'C':'D'}
-function statOf(b){return tv==='m'?`종합 ${b.mr}위`:tv==='hw'?`${LIVE?'상위권':'마스터+'} ${b.hw}%`:tv==='wr'?`${b.wr}% · 사용 ${b.u}%`:`픽률 ${b.pk}등급`}
+function statOf(b){return tv==='m'?(MD.on?`종합 ${b.mr}위 · 강한 맵 ${b.topMaps}`:`종합 ${b.mr}위`):tv==='hw'?`${LIVE?'상위권':'마스터+'} ${b.hw}%`:tv==='wr'?`${b.wr}% · 사용 ${b.u}%`:`픽률 ${b.pk}등급`}
 function tier(){
  document.querySelectorAll('#tview button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v===tv)));
  $('#clsf').innerHTML=`<button data-c="" aria-pressed="${!cf}">전체</button>`+Object.keys(CLS).map(c=>`<button data-c="${c}" aria-pressed="${cf===c}">${dot(c)}${CLS[c][0]}</button>`).join('');
@@ -852,7 +869,7 @@ function tier(){
 function tdet(n){const b=BY[n];if(!b){$('#tdet').innerHTML='';return}
  const ex=b.ex.length?b.ex.map(x=>x[1]).join(', '):'없음';
  $('#tdet').innerHTML=`<div class="card" style="margin-top:14px;background:var(--sunk)"><div class="nm">${tok(b)}<b style="font-size:22px">${esc(b.ko)}</b>${cp(b.c)}<span class="chip">종합 메타 ${b.mt} · ${b.mr}위</span><button class="btn" id="tclose" style="margin-left:auto;min-height:36px">닫기</button></div>
- <div class="chips" style="margin-top:10px">${chip('마스터+ 승률 '+(DM[b.en]!=null?DM[b.en]+'%':'자료 없음'))}${chip('고수 픽률 '+(b.pk==='-'?'자료 없음':b.pk+'등급'))}${chip('상위 200명 점수 '+(b.bs!=null?b.bs:'자료 없음'))}${chip('전체 랭크 승률 '+b.wr+'% · 사용률 '+b.u+'%')}${chip('전문가: '+ex)}</div>
+ <div class="chips" style="margin-top:10px">${MD.on?chip(`상위 5픽 안에 드는 맵 ${b.topMaps}개 / ${MAPS.length}개`)+chip(`신화+ 승률 ${b.lg?b.lwr.toFixed(1)+'% ('+b.lg.toLocaleString()+'판)':'자료 없음'}`):chip('마스터+ 승률 '+(DM[b.en]!=null?DM[b.en]+'%':'자료 없음'))}${chip('고수 픽률 '+(b.pk==='-'?'자료 없음':b.pk+'등급'))}${chip('상위 200명 점수 '+(b.bs!=null?b.bs:'자료 없음'))}${chip('전체 랭크 승률 '+b.wr+'% · 사용률 '+b.u+'%')}${chip('전문가: '+ex)}</div>
  ${b.trap?'<p style="margin:8px 0 0">저랭크에선 많이 쓰이지만 마스터 이상에선 승률이 낮아. 고랭크로 갈수록 덜 믿는 게 좋아.</p>':''}${b.spec?'<p style="margin:8px 0 0">마스터 이상 승률은 높은데 고수들 픽률은 아직 낮아. 잘 맞는 맵에서 꺼내면 좋은 숨은 카드야.</p>':''}${b.monly?`<p style="margin:8px 0 0">승률은 높지만 강한 맵이 ${b.modes.map(m=>MODE[m]).join('·')}에 몰려 있어. 그 모드가 아니면 이 승률이 안 나와서 종합 티어에선 점수를 깎았어. 밴픽 도우미는 맵별 승률을 따로 보니까 해당 맵에선 여전히 높게 추천해.</p>`:''}</div>`;
  $('#tdet').scrollIntoView({block:'nearest'});
 }
