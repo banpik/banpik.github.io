@@ -19,6 +19,14 @@ const COUNTRIES = (process.env.COUNTRIES || 'global,KR,JP,US,BR,MX,ES,FR,DE,IT,T
 const RANKED_TYPES = new Set(['soloRanked', 'teamRanked']);
 // 경쟁전 판에서는 brawler.trophies 자리에 랭크 번호가 들어옴 (1=브론즈 I … 13=신화 I … 19=마스터 I)
 const HI_TIER = +(process.env.HI_TIER || 13);
+// 상대 조합 효과를 재려고 브롤러 역할(탱커 T, 어쌔신 A, 투척수 R, 저격수 M)을 사이트 정리 파일에서 읽음
+let CLASS = {};
+async function loadClass() {
+  try {
+    const c = JSON.parse(await readFile('docs/curated.json', 'utf8'));
+    for (const r of String(c.brawlers).split('|')) { const f = r.split(','); CLASS[f[0].toUpperCase()] = f[2]; }
+  } catch { CLASS = {}; }
+}
 const MODES = { gemGrab: 'gg', brawlBall: 'bb', knockout: 'ko', hotZone: 'hz', heist: 'he', bounty: 'bo' };
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -64,7 +72,8 @@ async function collect() {
   const days = {}, hdays = {};
   let done = 0, ranked = 0, hi = 0, dup = 0;
   const tierHist = {};
-  const empty = () => ({ battles: 0, maps: {}, all: {}, vs: {}, wt: {} });
+  await loadClass();
+  const empty = () => ({ battles: 0, maps: {}, all: {}, vs: {}, wt: {}, ec: {} });
   const getDay = (set, d) => set[d] || (set[d] = empty());
 
   let inflight = 0;
@@ -107,6 +116,8 @@ async function collect() {
               bump(M.b, a, win); bump(D.all, a, win);
               for (const o of opp) if (o !== a) bump(D.vs, a + '|' + o, win);
               for (const m of mine) if (m !== a && a < m) bump(D.wt, a + '|' + m, win);
+              // 상대 팀에 탱커/어쌔신/투척수/저격수가 몇 명이었을 때 이 브롤러가 얼마나 이겼나
+              for (const X of 'TARM') bump(D.ec, a + '|' + X + opp.filter(o => CLASS[o] === X).length, win);
             }
           }
         }
@@ -120,14 +131,14 @@ async function collect() {
   // 3) 날짜별 파일에 더하기
   for (const [sub, set] of [['days', days], ['days-hi', hdays]]) for (const [d, add] of Object.entries(set)) {
     const f = path.join(STORE, sub, d + '.json');
-    const cur = await readJSON(f, empty());
+    const cur = await readJSON(f, empty()); cur.ec = cur.ec || {};
     cur.battles += add.battles;
     for (const [mk, m] of Object.entries(add.maps)) {
       const c = cur.maps[mk] || (cur.maps[mk] = { n: 0, b: {} });
       c.n += m.n;
       for (const [n, [g, w]] of Object.entries(m.b)) { const v = c.b[n] || (c.b[n] = [0, 0]); v[0] += g; v[1] += w; }
     }
-    for (const k of ['all', 'vs', 'wt']) for (const [n, [g, w]] of Object.entries(add[k])) { const v = cur[k][n] || (cur[k][n] = [0, 0]); v[0] += g; v[1] += w; }
+    for (const k of ['all', 'vs', 'wt', 'ec']) for (const [n, [g, w]] of Object.entries(add[k] || {})) { const v = cur[k][n] || (cur[k][n] = [0, 0]); v[0] += g; v[1] += w; }
     await writeJSON(f, cur);
   }
   await writeJSON(path.join(STORE, 'seen.json'), seen);
@@ -144,7 +155,7 @@ async function aggDir(sub) {
   const cutoff = day(new Date(Date.now() - WINDOW_DAYS * 864e5));
   const recentCut = day(new Date(Date.now() - 4 * 864e5));
   const use = files.filter(f => f.slice(0, 10) >= cutoff);
-  const agg = { battles: 0, maps: {}, all: {}, vs: {}, wt: {} }, recent = {};
+  const agg = { battles: 0, maps: {}, all: {}, vs: {}, wt: {}, ec: {} }, recent = {};
   for (const f of use) {
     const d = await readJSON(path.join(dir, f), null); if (!d) continue;
     agg.battles += d.battles;
@@ -153,7 +164,7 @@ async function aggDir(sub) {
       if (f.slice(0, 10) >= recentCut) recent[mk] = (recent[mk] || 0) + m.n;
       for (const [n, [g, w]] of Object.entries(m.b)) { const v = c.b[n] || (c.b[n] = [0, 0]); v[0] += g; v[1] += w; }
     }
-    for (const k of ['all', 'vs', 'wt']) for (const [n, [g, w]] of Object.entries(d[k])) { const v = agg[k][n] || (agg[k][n] = [0, 0]); v[0] += g; v[1] += w; }
+    for (const k of ['all', 'vs', 'wt', 'ec']) for (const [n, [g, w]] of Object.entries(d[k] || {})) { const v = agg[k][n] || (agg[k][n] = [0, 0]); v[0] += g; v[1] += w; }
   }
   return { agg, recent, use };
 }
@@ -190,6 +201,7 @@ async function build() {
     // 표본이 너무 적은 상성·시너지는 버려서 파일 크기와 노이즈를 줄임
     vs: Object.entries(agg.vs).filter(([, [g]]) => g >= 15).map(([k, [g, w]]) => [...k.split('|'), g, w]),
     wt: Object.entries(agg.wt).filter(([, [g]]) => g >= 15).map(([k, [g, w]]) => [...k.split('|'), g, w]),
+    ec: Object.entries(agg.ec).filter(([, [g]]) => g >= 10).map(([k, [g, w]]) => [...k.split('|'), g, w]),
   };
   await writeJSON(OUT, meta);
   console.log(`meta.json [${basis}] 신화 이상 ${hiSet.agg.battles}판 / 전체 ${allSet.agg.battles}판, 사용 ${meta.battles}판 (${meta.from} ~ ${meta.to}), 맵 ${meta.maps.length}개`);

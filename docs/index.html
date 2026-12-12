@@ -460,22 +460,47 @@ if(LIVE){
  const p0=b=>P0[UP(b.en)]??.5;MD.p0=p0;
  const MA={};MT.maps.forEach(m=>{const A=MA[m.mode]||(MA[m.mode]={});m.b.forEach(([n,g,w])=>{const v=A[n]||(A[n]=[0,0]);v[0]+=g;v[1]+=w})});
  MD.S=MAPS.map(M=>{const A=MA[M.m]||{},bw=M.bw||{},vals=Object.values(bw),tot=vals.reduce((a,v)=>a+v[0],0),avg=vals.length?tot/vals.length:0,o={};
-  B.forEach(b=>{const q0=p0(b),mv=A[UP(b.en)]||[0,0],pm=(mv[1]+250*q0)/(mv[0]+250),v=bw[b.en]||[0,0],pp=(v[1]+150*pm)/(v[0]+150);
+  B.forEach(b=>{const q0=p0(b),mv=A[UP(b.en)]||[0,0],pm=(mv[1]+250*q0)/(mv[0]+250),v=bw[b.en]||[0,0],pp=(v[1]+90*pm)/(v[0]+90);
    // 표본이 적으면 불확실한 만큼 깎음(보수적 추정): 증명된 픽을 우대
    const ga=(MT.all.find(x=>x[0]===UP(b.en))||[0,0])[1],ne=v[0]+.25*mv[0]+.05*ga+40,sd=Math.sqrt(pp*(1-pp)/ne),pl=Math.max(.3,pp-sd);
    o[b.en]={s:lg(pl),m:lg(pp),pp,pm,g:v[0],pop:avg?Math.log((v[0]+5)/(avg+5)):0}});return o});
  const cache={};
  // 데이터가 없거나 적으면 역할 상성표(전문가 상식)를 사전값으로 씀 → 판 수 적은 브롤러가 '카운터 없음'으로 과대평가되지 않게
- MD.c=(b,o)=>{const k=b.en+'>'+o.en;if(k in cache)return cache[k];const v=VS[UP(b.en)+'|'+UP(o.en)]||[0,0],e=lg(p0(b))-lg(p0(o)),pr=e+((MX[b.c]||{})[o.c]||0)*.05;return cache[k]=lg((v[1]+100*sg(pr))/(v[0]+100))-e};
+ MD.c=(b,o)=>{const k=b.en+'>'+o.en;if(k in cache)return cache[k];const v=VS[UP(b.en)+'|'+UP(o.en)]||[0,0],e=lg(p0(b))-lg(p0(o)),pr=e+((MX[b.c]||{})[o.c]||0)*.03;return cache[k]=lg((v[1]+70*sg(pr))/(v[0]+70))-e};
  MD.y=(a,b)=>{const k=a.en+'+'+b.en;if(k in cache)return cache[k];const v=WT[[UP(a.en),UP(b.en)].sort().join('|')],e=lg(p0(a))+lg(p0(b));return cache[k]=v?lg((v[1]+100*sg(e))/(v[0]+100))-e:0};
 }
-const pp=x=>(x>=0?'+':'')+(x*25).toFixed(1)+'%p'; // 로짓 차이 → 대략 %p (50% 근처에서 1로짓≈25%p)
+const pp=x=>(x>=0?'+':'')+(x*25).toFixed(1)+'%p';
+// ===== 전문가 상식: 브롤러별 '무엇을 잘 잡나' (공략 영상·가이드·커뮤니티에서 공통으로 말하는 것) =====
+// AT 탱커 잡기(퍼센트 대미지·근접 폭딜·둔화·넉백·빙결) / AA 어쌔신 막기(근접 폭딜·넉백·소환수·둔화)
+// AR 원거리(투척수·저격수)에 파고들기 / WB 벽 부수기(투척수 상대로 유리)
+const TAG={AT:'Colette:2,Shelly:2,Willow:2,Lou:1.5,Otis:1.5,Emz:1,Spike:1,Gale:1,Bull:1,Chester:1,Charlie:1,Cordelius:1,Kenji:1,Clancy:1,Barley:1,Squeak:1,Crow:1,Moe:1,R-T:1,Belle:1,Jessie:1,Penny:1,Nita:1,Bo:1,Tick:1,Amber:1,Surge:.5,Mr. P:.5',
+ AA:'Shelly:2,Bull:1.5,Gale:1.5,Emz:1.5,Mr. P:1.5,Otis:1,Lou:1,Jessie:1,Penny:1,Nita:1,Squeak:1,Bea:1,Tara:1,Rosa:1,Frank:1,El Primo:1,Bo:1,Spike:1,Belle:1,Gus:1,Willow:1,Charlie:1,Doug:1,Tick:1,Hank:1,Sprout:1,Gene:1,Gray:1,Jacky:1',
+ AR:'Mortis:2,Fang:2,Mico:2,Darryl:1.5,Edgar:1.5,Stu:1.5,Kenji:1.5,Melodie:1.5,Leon:1.5,Buzz:1.5,Lily:1.5,Cordelius:1.5,Shade:1.5,Kaze:1.5,Alli:1.5,Starr Nova:1.5,Nori:1.5,Bibi:1,El Primo:1,Bull:1,Crow:1,Sam:1,Gigi:1,Ash:1,Draco:1,Bonnie:1,Max:.5,Frank:.5',
+ WB:'Colt:1.5,Brock:1.5,Dynamike:1.5,Bull:1,Frank:1,El Primo:1,Darryl:1,Jacky:1,Meg:1,Hank:1,Shelly:.5'};
+const TG={};for(const k in TAG)for(const x of TAG[k].split(',')){const[n,v]=x.split(':');(TG[n]=TG[n]||{})[k]=+v}
+const tg=(b,k)=>(TG[b.en]||{})[k]||0;
+// 상대에 X 역할이 한 명 있을 때 b가 얻는 이득(로짓). 상식 기반 사전값
+function kX(b,X){const t=k=>tg(b,k);
+ if(X==='T')return t('AT')*.06;
+ if(X==='A')return t('AA')*.04-('MR'.includes(b.c)&&!t('AA')?.03:0);
+ if(X==='R')return t('AR')*.04+t('WB')*.03;
+ if(X==='M')return t('AR')*.03;return 0}
+const kpair=(b,o)=>'TARM'.includes(o.c)?kX(b,o.c):0;
+// 상대 조합 효과: 실제 데이터(상대에 그 역할이 k명일 때 승률)를 상식 사전값 쪽으로 당겨서 씀
+const EC={};if(LIVE&&MT.ec)MT.ec.forEach(([n,xk,g,w])=>{EC[n+'|'+xk]=[g,w]});
+const XN={T:'탱커',A:'어쌔신',R:'투척수',M:'저격수'};
+function compTerm(b,opp,out){let t=0;if(!MD.on)return 0;const q=MD.p0(b);
+ for(const X of 'TARM'){const k=opp.filter(o=>o.c===X).length;if(!k)continue;
+  const prior=k*kX(b,X)*(k>=2?1.25:1),v=EC[UP(b.en)+'|'+X+k],e=v?lg((v[1]+50*sg(lg(q)+prior))/(v[0]+50))-lg(q):prior;
+  t+=e;if(out)out.push([X,k,e])}
+ return t} // 로짓 차이 → 대략 %p (50% 근처에서 1로짓≈25%p)
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const wa=s=>{const c=s.charCodeAt(s.length-1)-44032;return c>=0&&c<11172&&c%28?'과':'와'};
 // 두 팀 전체로 본 예상 승률(아직 안 고른 칸은 평균 브롤러로 가정)
 function teamWP(ours,theirs,mi,adj=0){let t=-adj;const st=MD.S[mi];
  for(const u of ours)t+=st[u.en].m;for(const e of theirs)t-=st[e.en].m;
  for(const u of ours)for(const e of theirs)t+=(MD.c(u,e)-MD.c(e,u))/2;
+ for(const u of ours)t+=compTerm(u,theirs);for(const e of theirs)t-=compTerm(e,ours);
  for(let i=0;i<ours.length;i++)for(let j=i+1;j<ours.length;j++)t+=MD.y(ours[i],ours[j]);
  for(let i=0;i<theirs.length;i++)for(let j=i+1;j<theirs.length;j++)t-=MD.y(theirs[i],theirs[j]);
  return sg(t*.7)} // 0.7: 통계 합산이 실제보다 확신이 커지는 걸 줄이는 보정
@@ -490,7 +515,10 @@ function score2(b,side,isMe){PEN=0;
  else if(st.pm-.5>=.02)R.push([`${MODE[M.m]} 승률 ${(st.pm*100).toFixed(1)}%`,'g']);
  if(st.pop>=1)R.push(['고수들이 이 맵에서 자주 고름','g']);
  // 이미 나온 상대와의 상성 (막픽일수록 크게)
- const last=opp.length===3?1.15:1,good=[],bad=[];
+ const last=opp.length===3?1.3:1,good=[],bad=[];
+ // 상대 조합(탱커 몇 명, 어쌔신 몇 명…)에 대한 유불리
+ const ct=[];s+=compTerm(b,opp,ct)*last;
+ for(const[X,k,e]of ct){if(e>=.06)R.push([`상대 ${XN[X]} ${k}명 상대로 강함 ${pp(e)}`,'g']);else if(e<=-.06)R.push([`상대 ${XN[X]} ${k}명에게 약함 ${pp(e)}`,'r'])}
  for(const o of opp){const c=MD.c(b,o);s+=c*last;if(c>=.06)good.push([o.ko,c]);if(c<=-.06)bad.push([o.ko,c])}
  if(good.length)R.push([good.sort((x,y)=>y[1]-x[1]).slice(0,2).map(x=>`${x[0]} 상대 ${pp(x[1])}`).join(', '),'g']);
  if(bad.length)R.push([bad.sort((x,y)=>x[1]-y[1]).slice(0,2).map(x=>`${x[0]} 상대 ${pp(x[1])}`).join(', '),'r']);
@@ -500,9 +528,9 @@ function score2(b,side,isMe){PEN=0;
  const rem=remAfter(side);
  if(rem>0){
   const U=used(),pool=B.filter(o=>o!==b&&!U.has(o.en)).map(o=>[o,strength(o,mi)]).sort((x,y)=>y[1]-x[1]).slice(0,22);
-  const th=pool.map(([o])=>[o,-MD.c(b,o)]).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]).slice(0,rem);
+  const th=pool.map(([o])=>[o,-(MD.c(b,o)+kpair(b,o)-kpair(o,b))]).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]).slice(0,rem);
   let pen=th.reduce((a,x)=>a+x[1],0)*.6;PEN=pen;
-  if(b.c==='A')pen+=.05*rem; // 어쌔신은 정보가 없을 때 꺼내면 손해라는 전문가 공통 의견을 약하게 반영
+  if(b.c==='A')pen+=.04*rem; // 어쌔신은 정보가 없을 때 꺼내면 손해라는 전문가 공통 의견
   s-=pen;
   const lbl=opp.length+mine.length===0?'선픽':'먼저 고르면';
   if(th[0]&&th[0][1]>=.1)R.push([`${lbl} ${th.slice(0,2).map(x=>x[0].ko).join('·')}에게 카운터 위험`,'r']);
@@ -527,7 +555,7 @@ function banScore2(b,myTop,mineBan){
  if(st.g>=30&&st.pp>=.52)R.push([`이 맵 신화+ 승률 ${(st.pp*100).toFixed(1)}%`,'r']);
  if(st.pop>=1)R.push(['이 맵에서 많이 나옴','r']);
  const tg=[...(myTop||[]).map(t=>[t,.8]),...(mineBan?S.up:S.ep).filter(Boolean).map(n=>[BY[n],1])];
- const hit=[];for(const[t,wgt]of tg){if(t===b)continue;const k=-MD.c(t,b);if(k>=.05){s+=k*wgt;hit.push([t.ko,k])}}
+ const hit=[];for(const[t,wgt]of tg){if(t===b)continue;const k=-(MD.c(t,b)+kpair(t,b)-kpair(b,t));if(k>=.05){s+=k*wgt;hit.push([t.ko,k])}}
  if(hit.length)R.push([hit.sort((x,y)=>y[1]-x[1]).slice(0,2).map(x=>`${x[0]} 카운터 ${pp(x[1])}`).join(', '),'r']);
  if(myTop&&myTop.includes(b)){s-=1;R.unshift(['내가 쓸 픽이라 밴 아까움','g'])}
  return{s,R,wp:sg(st.s)};
