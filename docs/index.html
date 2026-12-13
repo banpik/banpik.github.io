@@ -847,7 +847,7 @@ $('#q').oninput=render;
 // ===== 상황별 세팅 추천 =====
 // 가젯·스타파워: 공식 설명문에서 효과(회복·실드·이동기·군중제어·체력 비례 대미지 등)를 읽고, 지금 맵·모드·상대 조합에 필요한 효과에 점수를 줌
 const EF={heal:[/heal|recover|regenerat|restor/i,'회복'],shield:[/shield|damage reduction|reduc\w* (the )?damage|less damage|invulner|immune/i,'실드·피해 감소'],
- move:[/dash|jump|leap|teleport|movement speed|move faster|speed boost|faster/i,'이동기'],cc:[/stun|slow|knock|pull|freez|root|silenc|blind|push|confus/i,'군중제어'],
+ move:[/dash|jump|leap|teleport|movement speed|move faster|speed boost|faster/i,'이동기'],cc:[/stun|slow|knock|pull|grab|freez|root|silenc|blind|push|confus|charm|taunt|fear/i,'군중제어'],
  pct:[/% of (the )?(target|enemy|their)|maximum health|max health|current health|percent/i,'체력 비례 대미지'],dmg:[/extra damage|more damage|increase\w* (his |her |their )?damage|bonus damage|deal\w* \d+ damage/i,'대미지 증가'],
  wall:[/wall|obstacle|destroy/i,'벽 파괴'],vision:[/reveal|vision|visible|bush/i,'시야'],anti:[/reduc\w* heal|prevent\w* heal|can't heal|cannot heal|healing.*reduc/i,'회복 방해'],
  zone:[/area|zone|turret|spawn|summon|pet|minion|cloud|field/i,'지역 장악'],sup:[/super.{0,20}charg|charg.{0,20}super/i,'슈퍼 충전'],range:[/range|longer|further/i,'사거리']};
