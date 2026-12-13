@@ -105,6 +105,12 @@ nav a[aria-current=page]{background:var(--yel);color:#111;border-color:#0b1a4a;b
   <div id="mpg"></div>
  </div>
 </div>
+<div id="bd" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="bdt">
+ <div class="mbox">
+  <div class="mhd"><h2 id="bdt">세팅 추천</h2><button class="btn" id="bdx" aria-label="닫기">닫기</button></div>
+  <div id="bdb"></div>
+ </div>
+</div>
 <div id="sbar" class="sbar" hidden></div>
 <main class="wrap">
 <section id="v-draft" class="view" style="padding-bottom:0">
@@ -147,6 +153,12 @@ nav a[aria-current=page]{background:var(--yel);color:#111;border-color:#0b1a4a;b
 .mpc{border:3px solid var(--edge);border-radius:14px;background:var(--card);padding:6px;text-align:left;color:var(--ink);font-weight:900;font-size:14px}
 .mpc[aria-pressed=true]{background:var(--yel);color:#111}
 .mpc img,.mpc .ph{width:100%;aspect-ratio:3/4;object-fit:contain;border-radius:8px;background:var(--sunk);display:block;margin-bottom:4px}
+.setb{display:inline-flex;align-items:center;min-height:32px;margin-left:6px;padding:0 10px;border:2px solid var(--edge);border-radius:10px;background:#fff;color:#111;font-weight:900;font-size:13px;cursor:pointer}
+.bi{border:3px solid var(--edge);border-radius:14px;background:var(--card);padding:10px 12px;margin:8px 0}
+.bi.best{background:var(--yel);color:#111}
+.bi h4{margin:0 0 4px;font-size:17px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bi p{margin:4px 0 0;font-size:13px;opacity:.9}
+.bsec{font-family:"Black Han Sans";font-size:20px;margin:14px 0 4px}
 .sbar{position:fixed;left:0;right:0;bottom:0;z-index:40;background:var(--blue);border-top:3px solid var(--edge);padding:8px 12px calc(8px + env(safe-area-inset-bottom));color:#fff}
 .sbar .in{max-width:1240px;margin:0 auto;display:flex;align-items:center;gap:8px;overflow-x:auto}
 .sbar small{color:#fff;font-weight:900;flex:none;opacity:.95}
@@ -374,7 +386,7 @@ footer{border-top:3px solid var(--edge);background:var(--card);padding:18px 0 32
 <script src="config.js"></script>
 <script>
 const CFG=window.BPL_CONFIG||{};
-Promise.all([fetch('curated.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),fetch('meta.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([D,MT])=>{
+Promise.all([fetch('curated.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),fetch('meta.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null),fetch('items.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([D,MT,IT])=>{
 const CLS={T:['탱커','#e0483a'],A:['어쌔신','#9b4fe0'],S:['서포터','#e85fa5'],C:['컨트롤러','#18b08a'],D:['대미지 딜러','#f08a1c'],M:['저격수','#2ea0e6'],R:['투척수','#b48a1e']};
 const RAW=D.brawlers,HARD3=D.hard3,HARD2=D.hard2;
 const B=RAW.split('|').map(s=>{const[en,ko,c,t,wr,u]=s.split(',');return{en,ko,c,t,wr:+wr,u:+u,e:HARD3.includes(en)?3:HARD2.includes(en)?2:1}});
@@ -783,7 +795,7 @@ function render(){
  const riskSet=new Set(S.rank==='mid'?B.filter(b=>!U.has(b.en)).map(b=>({b,...banScore(b)})).sort((x,y)=>y.s-x.s).slice(0,3).map(x=>x.b.en):[]);
  const floor=list.length?list[list.length-1].s:0;
  const wk=weak.filter(x=>x.s>floor).slice(0,3);
- $('#rec').innerHTML=(list.map((x,i)=>`<button class="ri" data-n="${esc(x.b.en)}"><span class="rk">${i+1}</span><span><span class="nm">${tok(x.b)}<b>${esc(x.b.ko)}</b>${meCtx?badge(x.b.en):''}${cp(x.b.c)}<small>메타 ${x.b.mt}</small></span><div class="bar"><span style="width:${Math.round(30+70*(x.s-mn)/((mx-mn)||1))}%"></span></div><div class="chips">${x.wp&&!banCtx?chip(`예상 승률 ${(x.wp*100).toFixed(1)}%`,x.wp>=.5?'g':'r'):''}${x.R.slice(0,4).map(r=>chip(r[0],r[1])).join('')}${banCtx?'':(()=>{const ln=laneFor(x.b,MAPS[S.map]);return ln?chip('맡을 라인: '+ln):''})()}${riskSet.has(x.b.en)&&meCtx?chip('상대가 밴할 수도 있음','r'):''}</div></span><span class="add">넣기</span></button>`).join('')||'<p class="mute">모든 칸이 찼어.</p>')
+ $('#rec').innerHTML=(list.map((x,i)=>`<button class="ri" data-n="${esc(x.b.en)}"><span class="rk">${i+1}</span><span><span class="nm">${tok(x.b)}<b>${esc(x.b.ko)}</b>${meCtx?badge(x.b.en):''}${cp(x.b.c)}<small>메타 ${x.b.mt}</small>${banCtx||!IT?'':`<span class="setb" data-set="${esc(x.b.en)}" role="button" tabindex="0">세팅</span>`}</span><div class="bar"><span style="width:${Math.round(30+70*(x.s-mn)/((mx-mn)||1))}%"></span></div><div class="chips">${x.wp&&!banCtx?chip(`예상 승률 ${(x.wp*100).toFixed(1)}%`,x.wp>=.5?'g':'r'):''}${x.R.slice(0,4).map(r=>chip(r[0],r[1])).join('')}${banCtx?'':(()=>{const ln=laneFor(x.b,MAPS[S.map]);return ln?chip('맡을 라인: '+ln):''})()}${riskSet.has(x.b.en)&&meCtx?chip('상대가 밴할 수도 있음','r'):''}</div></span><span class="add">넣기</span></button>`).join('')||'<p class="mute">모든 칸이 찼어.</p>')
   +(wk.length?`<div class="weak"><b>파워가 부족해서 뺀 브롤러</b><div class="chips">${wk.map(x=>chip(`${x.b.ko} (${pwTxt(x.b.en)})`,'r')).join('')}</div><small>이 맵에서는 위 추천보다 점수가 높아. 파워 11까지 키우면 다음부터 쓸 수 있어.</small></div>`:'');
  // grid
  const q=$('#q').value.trim().toLowerCase();
@@ -817,6 +829,7 @@ function place(n){
  render();
 }
 document.addEventListener('click',ev=>{
+ const sv=ev.target.closest('[data-set]');if(sv){ev.preventDefault();ev.stopPropagation();openBuild(sv.dataset.set);return}
  const sl=ev.target.closest('.slot');
  if(sl){const k=sl.dataset.k,i=+sl.dataset.i;if(!k)return;if(S[k][i]){S[k][i]=null;S.act=[k,i];render();return}S.act=[k,i];render();openPick();return}
  const sb=ev.target.closest('#sbar [data-n],#pkrec [data-n],#pkg .bb,#mine [data-n]');if(sb){if(sb.closest('#mine')&&!S.up[S.me])S.act=['up',S.me];place(sb.dataset.n);closePick();return}
@@ -831,20 +844,70 @@ $('#own').onclick=()=>{S.own=!S.own;render()};
 document.querySelectorAll('#mepick button').forEach(b=>b.onclick=()=>{S.me=+b.dataset.v;render()});
 $('#reset').onclick=()=>{const m=S.map,r=S.rank,f=S.first,o=S.own,me=S.me;S=def();Object.assign(S,{map:m,rank:r,first:f,own:o,me});S.act=nextAct();render()};
 $('#q').oninput=render;
+// ===== 상황별 세팅 추천 =====
+// 가젯·스타파워: 공식 설명문에서 효과(회복·실드·이동기·군중제어·체력 비례 대미지 등)를 읽고, 지금 맵·모드·상대 조합에 필요한 효과에 점수를 줌
+const EF={heal:[/heal|recover|regenerat|restor/i,'회복'],shield:[/shield|damage reduction|reduc\w* (the )?damage|less damage|invulner|immune/i,'실드·피해 감소'],
+ move:[/dash|jump|leap|teleport|movement speed|move faster|speed boost|faster/i,'이동기'],cc:[/stun|slow|knock|pull|freez|root|silenc|blind|push|confus/i,'군중제어'],
+ pct:[/% of (the )?(target|enemy|their)|maximum health|max health|current health|percent/i,'체력 비례 대미지'],dmg:[/extra damage|more damage|increase\w* (his |her |their )?damage|bonus damage|deal\w* \d+ damage/i,'대미지 증가'],
+ wall:[/wall|obstacle|destroy/i,'벽 파괴'],vision:[/reveal|vision|visible|bush/i,'시야'],anti:[/reduc\w* heal|prevent\w* heal|can't heal|cannot heal|healing.*reduc/i,'회복 방해'],
+ zone:[/area|zone|turret|spawn|summon|pet|minion|cloud|field/i,'지역 장악'],sup:[/super.{0,20}charg|charg.{0,20}super/i,'슈퍼 충전'],range:[/range|longer|further/i,'사거리']};
+const HEALERS=new Set(['Poco','Pam','Byron','Berry','Kit','Doug','Gus','Lumi','Ollie']);
+function situ(b,side){const M=MAPS[S.map],opp=(side==='u'?S.ep:S.up).filter(Boolean).map(n=>BY[n]),mine=(side==='u'?S.up:S.ep).filter(Boolean).map(n=>BY[n]).filter(x=>x!==b);
+ const n=c=>opp.filter(o=>o.c===c).length;return{M,opp,mine,T:n('T'),A:n('A'),R:n('R'),Mk:n('M'),H:opp.filter(o=>HEALERS.has(o.en)).length,bush:(M.tr||[]).includes('bush'),walls:(M.tr||[]).includes('walls'),open:(M.tr||[]).includes('open')}}
+function effW(b,x){const w={heal:.6,shield:.7,move:.7,cc:.7,pct:.3,dmg:1,wall:.2,vision:.2,anti:.1,zone:.5,sup:.6,range:.5};const why={};
+ const add=(k,v,t)=>{w[k]+=v;if(t)(why[k]=why[k]||[]).push(t)};
+ if(x.T)add('pct',1.2*x.T,`상대 탱커 ${x.T}명`),add('cc',.4*x.T,`상대 탱커 ${x.T}명`),add('dmg',.3*x.T);
+ if(x.A)add('shield',.9*x.A,`상대 어쌔신 ${x.A}명`),add('cc',.7*x.A,`상대 어쌔신 ${x.A}명`),add('move',.5*x.A,'어쌔신에게서 빠지기'),add('heal',.3*x.A);
+ if(x.R)add('move',.8*x.R,`상대 투척수 ${x.R}명`),add('wall',.9*x.R,`투척수 벽 없애기`);
+ if(x.Mk)add('shield',.4*x.Mk,`상대 저격수 ${x.Mk}명`),add('move',.4*x.Mk,'저격 피해 접근'),add('heal',.3*x.Mk);
+ if(x.H)add('anti',1.5*x.H,`상대 힐러 ${x.H}명`);
+ const md=x.M.m;
+ if(md==='bb')add('move',.5,'브롤볼 돌파'),add('cc',.4,'공 뺏기');
+ if(md==='he')add('dmg',.8,'금고 딜'),add('wall',.4,'금고 길 뚫기');
+ if(md==='hz'||md==='gg')add('zone',.6,'구역 지키기'),add('heal',.4,'오래 버티기'),add('cc',.3);
+ if(md==='ko'||md==='bo')add('range',.5,'원거리 교전'),add('heal',.3,'체력 관리'),add('shield',.2);
+ if(x.bush)add('vision',.6,'수풀 많은 맵');
+ return{w,why}}
+function rateItem(desc,W){let s=0;const hit=[];for(const k in EF)if(EF[k][0].test(desc)){s+=W.w[k];hit.push(k)}return{s,hit}}
+function gearRec(b,x){const g={DAMAGE:[1,[]],SHIELD:[1,[]],SPEED:[.3,[]],VISION:[.2,[]],HEALTH:[.4,[]],'GADGET CHARGE':[.35,[]]};
+ const add=(k,v,t)=>{g[k][0]+=v;if(t)g[k][1].push(t)};
+ if(x.A)add('SHIELD',.6,'어쌔신 한 콤보 버티기'),add('HEALTH',.3);
+ if(x.bush){if('AT'.includes(b.c))add('SPEED',.7,'수풀로 빠르게 접근');if(x.A||'MR'.includes(b.c))add('VISION',.7,'수풀 속 적 보기')}
+ if(b.c==='T')add('SHIELD',.3,'탱커는 버티기가 일'),add('HEALTH',.4,'교전 사이 회복');
+ if(x.M.m==='he')add('DAMAGE',.5,'금고 딜 증가');
+ if(x.M.m==='hz'||x.M.m==='gg'||x.M.m==='bb')add('HEALTH',.3,'긴 교전');
+ return Object.entries(g).sort((p,q)=>q[1][0]-p[1][0])}
+const GKO={DAMAGE:'대미지 기어',SHIELD:'실드 기어',SPEED:'스피드 기어',VISION:'비전 기어',HEALTH:'체력 기어','GADGET CHARGE':'가젯 충전 기어'};
+const GD={DAMAGE:'체력이 절반 아래일 때 대미지 증가',SHIELD:'실드가 생겨 한 번 더 버팀',SPEED:'수풀 안에서 이동 속도 증가',VISION:'가젯을 쓰면 근처 적 위치 공개',HEALTH:'체력 회복 속도 증가','GADGET CHARGE':'가젯 사용 횟수 +1'};
+function openBuild(en){const b=BY[en];if(!b)return;const it=IT&&IT[UP(en)];const side=S.ep.includes(en)?'e':'u';const x=situ(b,side),W=effW(b,x);
+ const own=(ACC.b[en]||{}).it,has=n=>own&&own.length?(own.includes(String(n).toUpperCase())?'<span class="chip g">보유</span>':'<span class="chip r">미보유</span>'):'';
+ const sec=(ttl,arr)=>{if(!arr||!arr.length)return'';const r=arr.map(([id,nm,desc])=>({nm,desc,...rateItem(desc,W)})).sort((p,q)=>q.s-p.s);
+  return`<div class="bsec">${ttl}</div>`+r.map((o,i)=>{const reasons=[...new Set(o.hit.flatMap(k=>W.why[k]||[]))];return`<div class="bi${i===0?' best':''}"><h4>${i===0?'추천 ':''}${esc(nm2(o.nm))} ${has(o.nm)}</h4><div class="chips" style="margin-top:0">${o.hit.map(k=>chip(EF[k][1],W.why[k]?'g':'')).join('')}</div>${reasons.length?`<p><b>지금 맞는 이유:</b> ${esc(reasons.slice(0,3).join(', '))}</p>`:''}<p>${esc(o.desc)}</p></div>`}).join('')};
+ const gr=gearRec(b,x);
+ const ctx=[x.T?`탱커 ${x.T}`:'',x.A?`어쌔신 ${x.A}`:'',x.R?`투척수 ${x.R}`:'',x.Mk?`저격수 ${x.Mk}`:'',x.H?`힐러 ${x.H}`:''].filter(Boolean).join(' · ');
+ $('#bdt').textContent=`${b.ko} 세팅 추천`;
+ $('#bdb').innerHTML=`<p class="mute" style="margin:0">${esc(MODE[x.M.m])} · ${esc(MKO[x.M.n]||x.M.n)} · 상대 ${ctx||'아직 모름(맵·모드 기준)'}</p>`+
+  (it?sec('가젯',it.g)+sec('스타파워',it.s):'<p>가젯·스타파워 목록을 아직 못 불러왔어.</p>')+
+  `<div class="bsec">기어 2개</div>`+gr.slice(0,2).map(([k,[v,why]],i)=>`<div class="bi best"><h4>${GKO[k]} ${has(k)}</h4><p>${GD[k]}${why.length?' · '+esc(why.slice(-2).join(', ')):''}</p></div>`).join('')+
+  `<p class="mute" style="font-size:12px;margin-top:10px">가젯·스타파워는 공식 설명문에 적힌 효과를 지금 맵·모드·상대 조합에 맞춰 점수 매긴 거야. 이름은 게임 데이터의 영어 이름이야.${own&&own.length?'':' 계정을 불러오면 보유 여부도 보여.'}</p>`;
+ $('#bd').hidden=false;document.body.style.overflow='hidden'}
+const nm2=s=>String(s).toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
+$('#bdx').onclick=()=>{$('#bd').hidden=true;document.body.style.overflow=''};$('#bd').onclick=e=>{if(e.target.id==='bd'){$('#bd').hidden=true;document.body.style.overflow=''}};
 function actLabel(){const a=S.act;if(!a)return'드래프트 완료';const side=a[0][0]==='u'?'우리':'상대';if(a[0].endsWith('b'))return`${side} 밴`;const n=order().findIndex(x=>x[0]===a[0]&&x[1]===a[1])+1;return`${side} ${n}번째 픽${a[0]==='up'&&a[1]===S.me?' (나)':''}`}
 function pkGrid(){const q=$('#pkq').value.trim(),U=used();$('#pkg').innerHTML=B.filter(b=>matchB(b,q)).map(b=>`<button class="bb" data-n="${esc(b.en)}" ${U.has(b.en)?'disabled':''}>${tok(b)}<span style="flex:1">${esc(b.ko)}</span></button>`).join('')||'<p class="mute">찾는 브롤러가 없어.</p>'}
 function openPick(){if(!S.act)return;$('#pkt').textContent=actLabel()+' 고르기';$('#pkrec').innerHTML=(REC.length?'<small class="mute" style="width:100%;font-weight:900">추천</small>':'')+REC.slice(0,6).map(x=>`<button data-n="${esc(x.b.en)}">${tok(x.b)}${esc(x.b.ko)}</button>`).join('');$('#pkq').value='';pkGrid();$('#pk').hidden=false;document.body.style.overflow='hidden';setTimeout(()=>{try{$('#pkq').focus()}catch(e){}},50)}
 function closePick(){$('#pk').hidden=true;document.body.style.overflow=''}
 $('#pkq').oninput=pkGrid;$('#pkx').onclick=closePick;$('#pk').onclick=e=>{if(e.target.id==='pk')closePick()};
 $('#pkq').onkeydown=e=>{if(e.key==='Enter'){const f=$('#pkg .bb:not([disabled])');if(f){place(f.dataset.n);closePick()}}};
-document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePick();$('#mp').hidden=true;document.body.style.overflow=''}});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePick();$('#bd').hidden=true;$('#mp').hidden=true;document.body.style.overflow=''}});
 function mapBtn(){const M=MAPS[S.map];$('#mapthumb').innerHTML=M.img?`<img src="${esc(M.img)}" alt="" loading="lazy">`:'<span class="ph"></span>';$('#mapname').textContent=`${MODE[M.m]} · ${MKO[M.n]||M.n}`}
 $('#mapbtn').onclick=()=>{const ord=['gg','bb','ko','hz','he','bo'];$('#mpg').innerHTML=ord.map(md=>{const l=MAPS.map((m,i)=>[m,i]).filter(([m])=>m.m===md);return l.length?`<div class="mpm">${MODE[md]}</div><div class="mpg">${l.map(([m,i])=>`<button class="mpc" data-m="${i}" aria-pressed="${i===S.map}">${m.img?`<img src="${esc(m.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}${esc(MKO[m.n]||m.n)}</button>`).join('')}</div>`:''}).join('');$('#mp').hidden=false};
 $('#mpx').onclick=()=>{$('#mp').hidden=true};$('#mp').onclick=e=>{if(e.target.id==='mp')$('#mp').hidden=true};
 function sbar(){const on=location.hash.slice(1)==='draft'||!location.hash;const el=$('#sbar');el.hidden=!on||!S.act;document.body.classList.toggle('hasbar',!el.hidden);if(el.hidden)return;
  el.innerHTML=`<div class="in"><small>지금: ${esc(actLabel())}</small>${REC.slice(0,3).map(x=>`<button data-n="${esc(x.b.en)}">${tok(x.b)}${esc(x.b.ko)}</button>`).join('')}<button class="more">다른 브롤러</button></div>`}
-function mineCard(){const el=$('#mine');if(!(S.own&&hasAcc())){el.innerHTML='';return}
- const U=used(),a=S.act;if(S.up[S.me]||(a&&a[0]==='up'&&a[1]===S.me)){el.innerHTML='';return}
+function mineCard(){const el=$('#mine');if(!(S.own&&hasAcc())&&!(S.up[S.me]&&IT)){el.innerHTML='';return}
+ const U=used(),a=S.act;if(S.up[S.me]&&IT){const mb=BY[S.up[S.me]];el.innerHTML=`<div class="mine"><b>내 픽: ${esc(mb.ko)}</b> <span class="setb" data-set="${esc(mb.en)}" role="button" tabindex="0">이 판 세팅 보기</span><small class="mute" style="display:block;margin-top:4px">상대 픽이 더 나오면 다시 눌러봐. 추천이 바뀌어.</small></div>`;return}
+ if(S.up[S.me]||(a&&a[0]==='up'&&a[1]===S.me)){el.innerHTML='';return}
  const l=B.filter(b=>!U.has(b.en)&&usable(b.en)).map(b=>({b,...score(b,'u',true)})).sort((x,y)=>y.s-x.s).slice(0,4);
  el.innerHTML=`<div class="mine"><b>지금 상황에서 내 계정 최선의 픽</b> <small class="mute">(${S.me+1}번째로 고르는 내 차례 기준)</small><div class="row2">${l.map(x=>`<button class="bb" data-n="${esc(x.b.en)}" style="min-height:44px">${tok(x.b)}<span>${esc(x.b.ko)}<br><small class="mute">${esc((x.R[0]||[''])[0])}</small></span></button>`).join('')}</div></div>`}
 // 맵 이미지가 없으면 브라우저에서 한 번 더 찾아보기
@@ -899,7 +962,7 @@ async function loadAcc(t,loud){
   const j=await r.json();
   if(!r.ok)throw new Error(j.error||r.status);
   const nb={};let n=0;
-  for(const x of j.brawlers||[]){const b=BYU[UP(x.name)];if(!b)continue;nb[b.en]={p:Math.max(0,Math.min(11,+x.power||0)),tr:+x.trophies||0,f:fav(b.en)};n++}
+  for(const x of j.brawlers||[]){const b=BYU[UP(x.name)];if(!b)continue;nb[b.en]={p:Math.max(0,Math.min(11,+x.power||0)),tr:+x.trophies||0,f:fav(b.en),it:[...(x.gadgets||[]),...(x.starPowers||[]),...(x.gears||[])].map(s=>String(s).toUpperCase())};n++}
   for(const k in ACC.b)if(ACC.b[k].f&&!nb[k])nb[k]={p:0,f:true};
   ACC.b=nb;ACC.tag=t;ACC.name=j.name;ACC.at=Date.now();save();acct();render();
   msg.style.color='var(--good)';msg.textContent=`${j.name} 계정을 불러왔어. 브롤러 ${n}명, 경쟁전에 쓸 수 있는 브롤러 ${B.filter(b=>usable(b.en)).length}명. 밴픽 도우미에 바로 반영돼.`;

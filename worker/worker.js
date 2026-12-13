@@ -42,7 +42,7 @@ export default {
     const p = await r.json();
     const out = {
       tag: p.tag, name: p.name, trophies: p.trophies, highestTrophies: p.highestTrophies,
-      brawlers: (p.brawlers || []).map(b => ({ name: b.name, power: b.power, trophies: b.trophies })),
+      brawlers: (p.brawlers || []).map(b => ({ name: b.name, power: b.power, trophies: b.trophies, gadgets: (b.gadgets || []).map(x => x.name), starPowers: (b.starPowers || []).map(x => x.name), gears: (b.gears || []).map(x => x.name) })),
       at: new Date().toISOString(),
     };
     const res = json(out, 200, { 'Cache-Control': 'public, max-age=300' });

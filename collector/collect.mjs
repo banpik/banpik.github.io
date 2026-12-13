@@ -175,6 +175,19 @@ async function build() {
   const hiSet = await aggDir('days-hi'), allSet = await aggDir('days');
   const basis = hiSet.agg.battles >= HI_MIN ? 'mythic' : 'all';
   const { agg, recent, use } = basis === 'mythic' ? hiSet : allSet;
+  // 브롤러별 가젯·스타파워 목록(이름·설명): 상황별 세팅 추천에 씀. Brawlify 공개 데이터, 키 필요 없음
+  try {
+    const r = await fetch('https://api.brawlapi.com/v1/brawlers');
+    if (r.ok) {
+      const items = {};
+      for (const b of (await r.json()).list || []) {
+        const pick = a => (a || []).map(x => [x.id, x.name, String(x.description || '').replace(/\s+/g, ' ').trim()]);
+        items[String(b.name).toUpperCase()] = { g: pick(b.gadgets), s: pick(b.starPowers) };
+      }
+      await writeFile(path.join(path.dirname(OUT), 'items.json'), JSON.stringify(items));
+      console.log('가젯·스타파워 목록:', Object.keys(items).length + '명');
+    }
+  } catch (e) { console.log('가젯·스타파워 목록을 못 받았어:', e.message); }
   // 실제 맵 이미지: Brawlify가 공개한 맵 데이터(키 필요 없음)에서 이름으로 찾아 붙임
   const img = {};
   try {
