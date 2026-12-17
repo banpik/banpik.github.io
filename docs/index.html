@@ -273,6 +273,7 @@ body.hasbar{padding-bottom:76px}
  </div>
 </section>
 <section id="v-tier" class="view wrap">
+ <div class="card" id="report" style="margin-bottom:14px"></div>
  <div class="card">
   <h2 class="ttl">이번 시즌 메타 티어표</h2>
   <p style="margin:8px 0 0">승률 하나만 보면 특정 맵에서만 꺼내는 브롤러(예: 하이스트·핫 존의 척)가 1티어로 뜨고, 사용률만 보면 저랭크에서 많이 쓰는 브롤러가 올라와. 그래서 <b>고랭크 승률, 프로·고수 픽률, 상위 200명 래더, 전문가 티어표</b>를 섞어서 '종합 메타'를 매겼어.</p>
@@ -330,6 +331,7 @@ body.hasbar{padding-bottom:76px}
   <p class="mute" style="margin:6px 0 0">내 파워 레벨을 넣어두면 밴픽 도우미가 경쟁전에서 못 쓰는 브롤러(파워 11 미만)는 내 픽 추천에서 빼. 친구가 이 링크를 열면 친구 계정은 친구 브라우저에 따로 저장돼서 서로 안 섞여.</p>
   <div class="chips" id="accsum" style="margin-top:12px"></div>
  </div>
+ <div class="card" style="margin-top:14px" id="valcard"></div>
  <div class="card" style="margin-top:14px" id="upcard">
   <h2 class="ttl">키우기 추천</h2>
   <p class="mute" style="margin:6px 0 0">태그로 불러온 파워 레벨만 보고, 지금 경쟁전 메타에서 파워 11로 올렸을 때 가장 이득인 브롤러를 비용 대비 순서로 골라줘. 따로 입력할 건 없어.</p>
@@ -381,7 +383,20 @@ body.hasbar{padding-bottom:76px}
 .gd li b{background:var(--yel);color:#111;padding:0 4px;border-radius:4px}
 </style>
 <section id="v-guide" class="view wrap">
- <div class="card">
+ <div class="card" id="help">
+  <h2 class="ttl">BANPIK 통계 읽는 법</h2>
+  <p class="mute" style="margin:6px 0 0">숫자가 어디서 나오고 어떻게 계산되는지 쉽게 정리했어.</p>
+  <div id="calib"></div>
+  <details class="faq"><summary>숫자는 어디서 나와?</summary><p>슈퍼셀 공식 API로 한국·일본·미국 등 18개 지역 상위 랭커와, 그 사람들이 경쟁전에서 만난 사람들의 전투 기록을 6시간마다 모아. 6명 중 가장 낮은 랭크로 그 판의 랭크 구간(브론즈~골드 / 다이아 / 신화~전설 / 마스터 이상)을 정하고, 위쪽 '내 랭크 구간'에서 고른 구간 판으로 추천해. 저랭크 판도 일부러 찾아서 모아.</p></details>
+  <details class="faq"><summary>승률을 왜 그대로 안 보여줘?</summary><p>판 수가 적으면 우연히 높거나 낮게 나와. 그래서 그 맵 판이 적으면 같은 모드 승률 쪽으로, 그것도 적으면 전체 승률 쪽으로 당겨서 계산하고, 불확실한 만큼 조금 더 깎아. 장인만 고르는 브롤러가 몇 판 만에 1등이 되는 걸 막으려는 거야.</p></details>
+  <details class="faq"><summary>예측 모델이 뭐야?</summary><p>판 하나하나(6명 + 맵 + 랭크 구간 + 결과)를 놓고 어느 팀이 이기는지를 한꺼번에 학습한 계산식이야. 브롤러 승률을 따로따로 세면 '좋은 팀원 덕에 이긴 것'까지 그 브롤러 실력으로 섞이는데, 6명을 같이 보면 이게 분리돼. 맵 세기, 같은 팀 시너지, 상대와의 상성이 다 여기서 나와.</p></details>
+  <details class="faq"><summary>상성·시너지 숫자(+3.2%p)는 뭐야?</summary><p>두 브롤러 평소 실력으로 기대되는 승률보다 얼마나 더 이기고 지는지야. 원래 센 브롤러가 이긴 걸 상성으로 착각하지 않게 평소 실력을 빼고 남는 차이만 써. 판이 적은 조합은 역할 상성 상식(탱커 잡기·어쌔신 막기 등)을 기본값으로 써.</p></details>
+  <details class="faq"><summary>선픽·후픽 추천은 뭐가 달라?</summary><p>선픽은 상대가 아직 다 고르지 않았으니, 이 맵에서 상대가 꺼낼 만한 카운터가 적은 '안전한' 브롤러를 우선해. 어쌔신처럼 정보 없이 꺼내면 손해인 브롤러엔 '후픽용' 표시가 붙어. 후픽·막픽은 이미 나온 상대를 잡는 상성을 크게 봐. 상대가 가져가면 우리 픽을 잡는 브롤러는 '뺏기 픽'으로 먼저 가져가라고 알려줘.</p></details>
+  <details class="faq"><summary>밴 추천은?</summary><p>이 맵에서 상대가 실제로 꺼낼 만하고 센 브롤러, 그리고 내 계정 주력 픽이나 이미 고른 우리 픽을 잡는 브롤러를 높게 봐. 우리가 선픽이면 제일 센 브롤러는 밴 대신 우리가 가져가는 것도 고려해.</p></details>
+  <details class="faq"><summary>새 시즌엔 어떻게 돼?</summary><p>경쟁전 시즌은 매달 셋째 목요일에 바뀌고, 사이트가 그 날짜를 알아서 계산해. 시즌 초반엔 새 시즌 판이 적어서 지난 시즌 판을 줄인 무게로 섞고, 새 판이 6만 판 쌓이면 지난 시즌 판은 완전히 빠져.</p></details>
+  <details class="faq"><summary>내 계정을 연결하면?</summary><p>태그만 넣으면 브롤러별 파워 레벨과 트로피를 불러와. 파워 11이 아니라서 경쟁전에 못 쓰는 브롤러는 내 픽 추천에서 빠지고(이번 시즌 무료 맥스 6명은 포함), 트로피가 높은 브롤러는 손에 익은 픽으로 살짝 우대해. 키우기 추천도 이걸로 계산해.</p></details>
+ </div>
+ <div class="card" style="margin-top:14px">
   <h2 class="ttl">경쟁전 · 트로피전 · 쇼다운 가이드</h2>
   <p class="mute" style="margin:6px 0 0">밴픽에서 이기고, 트로피를 효율적으로 올리고, 쇼다운에서 살아남는 핵심만 모았어.</p>
  </div>
@@ -696,7 +711,19 @@ const TCOL={'S+':'#ff3d6e','S':'#ff8a1f','A':'#ffd21f','B':'#3fc46a','C':'#3a8ef
 function tierOf(b){if(tv==='m')return b.mt;if(tv==='wr')return b.t;if(tv==='pk')return b.pk==='-'?'F':b.pk;
  const w=b.hw;return w>=53?'S+':w>=52?'S':w>=51?'A':w>=49.5?'B':w>=47.5?'C':'D'}
 function statOf(b){return tv==='m'?(MD.on?`종합 ${b.mr}위 · 강한 맵 ${b.topMaps}`:`종합 ${b.mr}위`):tv==='hw'?`${LIVE?'상위권':'마스터+'} ${b.hw}%`:tv==='wr'?`${b.wr}% · 사용 ${b.u}%`:`픽률 ${b.pk}등급`}
-function tier(){
+// ===== 메타 리포트: 최근 이틀 vs 2주 평균 =====
+function report(){const el=$('#report');if(!el)return;if(!(MT&&MT.trend&&LIVE)){el.innerHTML='';return}
+ const tot2=MT.trend.reduce((a,x)=>a+x[1],0)||1,totA=B.reduce((a,b)=>a+(b.lg||0),0)||1;
+ const rows=MT.trend.map(([n,g,w])=>{const b=BYU[n];if(!b||!b.lg)return null;const w2=(w+20)/(g+40),wA=b.lw/b.lg;return{b,dp:g/tot2-b.lg/totA,dw:w2-wA,w2,g}}).filter(x=>x&&x.g>=150);
+ const li=(arr,f)=>arr.map(x=>`<button class="bb" data-bsel2="${esc(x.b.en)}" style="width:100%;margin-top:6px">${tok(x.b)}<span style="flex:1;text-align:left">${esc(x.b.ko)}<br><small class="mute">${f(x)}</small></span></button>`).join('');
+ const pu=rows.slice().sort((a,c)=>c.dp-a.dp).slice(0,4),pd=rows.slice().sort((a,c)=>a.dp-c.dp).slice(0,4),wu=rows.slice().sort((a,c)=>c.dw-a.dw).slice(0,4),wd=rows.slice().sort((a,c)=>a.dw-c.dw).slice(0,4);
+ const pf=x=>`등장 ${x.dp>=0?'+':''}${(x.dp*100).toFixed(2)}%p · 승률 ${(x.w2*100).toFixed(1)}%`,wf=x=>`승률 ${(x.w2*100).toFixed(1)}% (${x.dw>=0?'+':''}${(x.dw*100).toFixed(1)}%p)`;
+ el.innerHTML=`<h2 class="ttl">이번 주 메타 리포트</h2><p class="mute" style="margin:4px 0 0;font-size:13px">최근 이틀 신화 이상 판을 2주 평균과 비교했어. 많이 쓰이기 시작한 브롤러는 상대도 꺼낼 확률이 높아서 밴·카운터 준비가 필요해.</p>
+ <div class="hgrid" style="margin-top:6px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))"><div><b>픽 늘어남 ▲</b>${li(pu,pf)}</div><div><b>픽 줄어듦 ▼</b>${li(pd,pf)}</div><div><b>승률 오름 ▲</b>${li(wu,wf)}</div><div><b>승률 떨어짐 ▼</b>${li(wd,wf)}</div></div>`}
+// 예측 정확도 구간별 표
+function calibHTML(){if(!(MD.model&&MD.eval&&MD.eval.model))return'';const v=MD.eval,m=v.model;
+ return`<div class="calib"><b>예측 적중 기록 ${m.acc}%</b> <small class="mute">학습에 안 쓴 ${esc(v.testDay)} 경쟁전 ${fmt(m.n)}판 · 예전 방식 ${v.baseline.acc}% · 찍기 50%</small>${(m.buckets||[]).filter(x=>x.n).map(x=>`<div class="cb"><span>유리 예상 ${Math.round(x.from*100)}~${x.to>=1?'':Math.round(x.to*100)}%${x.to>=1?' 이상':''}</span><span>예상 ${x.pred}% → 실제 <b>${x.real}%</b></span><small class="mute">${fmt(x.n)}판</small></div>`).join('')}<small class="mute">예상과 실제가 비슷할수록 숫자를 믿어도 된다는 뜻이야. 밴픽만으로 맞힐 수 있는 건 원래 55~60% 정도고 나머지는 실력·운·팀워크야.</small></div>`}
+function tier(){report();
  document.querySelectorAll('#tview button').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.v===tv)));
  $('#clsf').innerHTML=`<button data-c="" aria-pressed="${!cf}">전체</button>`+Object.keys(CLS).map(c=>`<button data-c="${c}" aria-pressed="${cf===c}">${dot(c)}${CLS[c][0]}</button>`).join('');
  const keys=tv==='pk'?['S','A','B','C','D','E','F']:['S+','S','A','B','C','D'];
@@ -758,7 +785,19 @@ function accSum(){
 // 파워 n → n+1 비용 [파워 포인트, 코인] (2026 기준 공식 비용표)
 const UPC={2:[20,20],3:[30,35],4:[50,75],5:[80,140],6:[130,290],7:[210,480],8:[340,800],9:[550,1250],10:[890,1875],11:[1440,2800]};
 const costTo11=p=>{let pp=0,c=0;for(let l=Math.max(2,p+1);l<=11;l++){pp+=UPC[l][0];c+=UPC[l][1]}return[pp,c]};
-function upgradePlan(){const el=$('#upout');if(!el)return;
+// ===== 계정 가치 · 경쟁전 준비도 =====
+function acctValue(){const el=$('#valcard');if(!el)return;
+ if(!hasAcc()){el.innerHTML='<h2 class="ttl">계정 가치 · 경쟁전 준비도</h2><p class="mute">태그로 계정을 불러오면 지금까지 들어간 재화와 경쟁전 준비도가 나와.</p>';return}
+ let pp=0,co=0,n11=0,own=0,items=0;for(const b of B){const p=pw(b.en);if(p>0&&p<=11){own++;const[a,c]=costTo11(1),[a2,c2]=costTo11(p);pp+=a-a2;co+=c-c2;if(p===11)n11++}const it=(ACC.b[b.en]||{}).it;if(it)items+=it.length}
+ const maxPP=3740*B.length,maxC=7765*B.length,pct=Math.round((co/maxC)*100);
+ // 준비도: 맵마다 내가 쓸 수 있는 브롤러 중 그 맵 상위 10픽이 몇 명인지
+ const pool=new Set(B.filter(b=>usable(b.en)).map(b=>b.en));let ready=0;const weak=[];
+ if(MD.on)MAPS.forEach((M,mi)=>{const t10=B.map(b=>[b.en,strength(b,mi)]).sort((x,y)=>y[1]-x[1]).slice(0,10).filter(x=>pool.has(x[0])).length;if(t10>=2)ready++;else weak.push([M,t10])});
+ const box=(big,small)=>`<div class="vbox"><b>${big}</b><small class="mute">${small}</small></div>`;
+ el.innerHTML=`<h2 class="ttl">계정 가치 · 경쟁전 준비도</h2><div class="vgrid">${box(fmt(co),'지금까지 레벨업에 쓴 코인')}${box(fmt(pp),'쓴 파워 포인트')}${box(pct+'%','전체 브롤러 파워 11 완성도')}${box(`${n11}<small> / ${own}</small>`,'파워 11 브롤러 / 가진 브롤러')}${MD.on?box(`${ready}<small> / ${MAPS.length}</small>`,'상위 10픽을 2명 이상 낼 수 있는 맵'):''}${items?box(fmt(items),'가젯·스타파워·기어 수'):''}</div>
+ ${weak.length?`<p style="margin:10px 0 0">준비가 약한 맵: ${weak.slice(0,6).map(([M,k])=>`<b>${esc(MKO[M.n]||M.n)}</b>${k?'':'(0명)'}`).join(', ')}. 아래 키우기 추천이 이 맵부터 메워줘.</p>`:''}
+ <p class="mute" style="font-size:12px;margin-top:6px">공식 비용표로 파워 레벨에서 거꾸로 계산한 값이야. 가젯·스타파워·기어·하이퍼차지에 쓴 코인은 포함하지 않았어.</p>`}
+function upgradePlan(){acctValue();const el=$('#upout');if(!el)return;
  try{localStorage.setItem('bpl-res',JSON.stringify({c:$('#ucoin').value,p:$('#upp').value}))}catch(e){}
  if(!hasAcc()){el.innerHTML='<p class="mute">먼저 위에서 태그로 계정을 불러오거나 아래에서 파워 레벨을 넣어줘.</p>';return}
  const coin=+($('#ucoin').value||0)||0,ppt=+($('#upp').value||0)||0,nM=MAPS.length;
@@ -899,7 +938,7 @@ function route(){
  views.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));
  $('#draft-lower').style.display=v==='draft'?'':'none';
  document.querySelectorAll('#nav a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
- if(v==='home')home();if(v==='tier')tier();if(v==='brawler')bview();if(v==='player')acct();if(v==='draft')render();
+ if(v==='home')home();if(v==='guide'){const c=$('#calib');if(c)c.innerHTML=calibHTML()}if(v==='tier')tier();if(v==='brawler')bview();if(v==='player')acct();if(v==='draft')render();
 }
 addEventListener('hashchange',()=>{route();sbar()});
 route();
@@ -986,6 +1025,10 @@ nav a[aria-current=page]{background:rgba(255,201,60,.14)!important;color:var(--y
 .mrow2{display:flex;align-items:center;gap:4px;margin-top:6px}
 .mrow2 small{width:22px;color:var(--mute);font-weight:700}
 .mrow2 .tok{width:32px;height:32px}
+.faq{border-top:1px solid var(--line);padding:10px 2px}.faq summary{cursor:pointer;font-weight:700}.faq p{margin:8px 0 0;color:#c9d2ea;font-size:14px}
+.calib{margin:12px 0;padding:12px;border-radius:12px;background:#0e1529;border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
+.cb{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;font-size:14px;padding:6px 8px;border-radius:8px;background:#121a30}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}.vbox{background:#0e1529;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}.vbox b{font-size:22px}.vbox b small{font-size:14px;color:var(--mute)}
 .seasonbar{margin:10px 0 0;padding:8px 12px;border-radius:12px;background:rgba(52,102,240,.14);border:1px solid rgba(52,102,240,.35);font-size:13px}
 </style>
 </body>

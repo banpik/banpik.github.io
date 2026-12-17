@@ -91,11 +91,15 @@ export function baseline(train) {
 
 export function evaluate(pred, test) {
   let ll = 0, acc = 0, br = 0, conf = 0, confAcc = 0;
+  // 예상 구간별 실제 결과: 유리하다고 본 팀의 예상 승률 vs 실제로 이긴 비율
+  const BK = [[.5, .53], [.53, .56], [.56, .6], [.6, 1.01]], bk = BK.map(() => [0, 0, 0]);
   for (const r of test) {
     const p = Math.min(1 - 1e-6, Math.max(1e-6, pred(r))), y = r[4] === 0 ? 1 : 0;
     ll += -(y ? Math.log(p) : Math.log(1 - p)); br += (p - y) ** 2; if ((p >= .5) === !!y) acc++;
     if (Math.abs(p - .5) >= .1) { conf++; if ((p >= .5) === !!y) confAcc++; }
+    const q = Math.max(p, 1 - p), win = (p >= .5) === !!y, i = BK.findIndex(([a, z]) => q >= a && q < z); if (i >= 0) { bk[i][0]++; bk[i][1] += q; bk[i][2] += win ? 1 : 0; }
   }
   const n = test.length || 1;
-  return { n: test.length, logloss: +(ll / n).toFixed(4), acc: +(acc / n * 100).toFixed(1), brier: +(br / n).toFixed(4), confShare: +(conf / n * 100).toFixed(1), confAcc: conf ? +(confAcc / conf * 100).toFixed(1) : null };
+  const buckets = BK.map(([a, z], i) => ({ from: a, to: Math.min(z, 1), n: bk[i][0], pred: bk[i][0] ? +(bk[i][1] / bk[i][0] * 100).toFixed(1) : null, real: bk[i][0] ? +(bk[i][2] / bk[i][0] * 100).toFixed(1) : null }));
+  return { buckets, n: test.length, logloss: +(ll / n).toFixed(4), acc: +(acc / n * 100).toFixed(1), brier: +(br / n).toFixed(4), confShare: +(conf / n * 100).toFixed(1), confAcc: conf ? +(confAcc / conf * 100).toFixed(1) : null };
 }
