@@ -98,6 +98,16 @@ if(LIVE){
  const cache={};
  // 데이터가 없거나 적으면 역할 상성표(전문가 상식)를 사전값으로 씀 → 판 수 적은 브롤러가 '카운터 없음'으로 과대평가되지 않게
  MD.c=(b,o)=>{const k=b.en+'>'+o.en;if(k in cache)return cache[k];const v=VS[UP(b.en)+'|'+UP(o.en)]||[0,0],e=lg(p0(b))-lg(p0(o)),pr=e+((MX[b.c]||{})[o.c]||0)*.03;return cache[k]=lg((v[1]+70*sg(pr))/(v[0]+70))-e};
+ // 양쪽 기록을 합쳐 대칭으로: 같은 판이 b 기준·o 기준으로 두 번 다른 값으로 들어가지 않게
+ MD.cs=(b,o)=>{const k=b.en+'~'+o.en;if(k in cache)return cache[k];const v=(MD.c(b,o)-MD.c(o,b))/2;cache[o.en+'~'+b.en]=-v;return cache[k]=v};
+ MD.n=(b,o)=>(VS[UP(b.en)+'|'+UP(o.en)]||[0])[0]; // 상성 표본 판 수
+ // 블라인드 맵 가치: '좋은 상성일 때만 꺼내서 생긴 승률'을 뺌. 이 맵의 평균 상대 분포(w_M)를 만났다고 가정한 승률로 다시 계산
+ // V_blind = V + Σ_o w_M(o)·Ĉ(b,o) − Σ_o f_b(o)·Ĉ(b,o)  (f_b = b가 실제로 만난 상대 비율)
+ const VB={};
+ MD.vb=(b,mi)=>{const C=VB[mi]||(VB[mi]={});if(b.en in C)return C[b.en];const st=MD.S[mi][b.en],bw=MAPS[mi].bw||{};
+  let tw=0,sw=0,tf=0,sf=0;const ub=UP(b.en);
+  for(const o of B){if(o===b)continue;const c=MD.cs(b,o),w=(bw[o.en]||[0])[0],f=(VS[ub+'|'+UP(o.en)]||[0])[0];tw+=w;sw+=w*c;tf+=f;sf+=f*c}
+  const d=tw&&tf>=200?sw/tw-sf/tf:0;st.vd=d;return C[b.en]=st.s+d};
  MD.y=(a,b)=>{const k=a.en+'+'+b.en;if(k in cache)return cache[k];const v=WT[[UP(a.en),UP(b.en)].sort().join('|')],e=lg(p0(a))+lg(p0(b));return cache[k]=v?lg((v[1]+100*sg(e))/(v[0]+100))-e:0};
 }
 const pp=x=>(x>=0?'+':'')+(x*25).toFixed(1)+'%p';
@@ -150,7 +160,7 @@ function score2(b,side,isMe){PEN=0;
  // 상대 조합(탱커 몇 명, 어쌔신 몇 명…)에 대한 유불리
  const ct=[];s+=compTerm(b,opp,ct)*last;
  for(const[X,k,e]of ct){if(e>=.06)R.push([`상대 ${XN[X]} ${k}명 상대로 강함 ${pp(e)}`,'g']);else if(e<=-.06)R.push([`상대 ${XN[X]} ${k}명에게 약함 ${pp(e)}`,'r'])}
- for(const o of opp){const c=MD.c(b,o);s+=c*last;if(c>=.06)good.push([o.ko,c]);if(c<=-.06)bad.push([o.ko,c])}
+ for(const o of opp){const c=MD.cs(b,o);s+=c*last;if(c>=.06)good.push([o.ko,c]);if(c<=-.06)bad.push([o.ko,c])}
  if(good.length)R.push([good.sort((x,y)=>y[1]-x[1]).slice(0,2).map(x=>`${x[0]} 상대 ${pp(x[1])}`).join(', '),'g']);
  if(bad.length)R.push([bad.sort((x,y)=>x[1]-y[1]).slice(0,2).map(x=>`${x[0]} 상대 ${pp(x[1])}`).join(', '),'r']);
  // 우리 팀과의 시너지
@@ -159,7 +169,7 @@ function score2(b,side,isMe){PEN=0;
  const rem=remAfter(side);
  if(rem>0){
   const U=used(),pool=B.filter(o=>o!==b&&!U.has(o.en)).map(o=>[o,strength(o,mi)]).sort((x,y)=>y[1]-x[1]).slice(0,22);
-  const th=pool.map(([o])=>[o,-(MD.c(b,o)+kpair(b,o)-kpair(o,b))]).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]).slice(0,rem);
+  const th=pool.map(([o])=>[o,-(MD.cs(b,o)+kpair(b,o)-kpair(o,b))]).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]).slice(0,rem);
   let pen=th.reduce((a,x)=>a+x[1],0)*.6;PEN=pen;
   if(b.c==='A')pen+=.04*rem; // 어쌔신은 정보가 없을 때 꺼내면 손해라는 전문가 공통 의견
   s-=pen;
@@ -186,7 +196,7 @@ function banScore2(b,myTop,mineBan){
  if(st.g>=30&&st.pp>=.52)R.push([`이 맵 신화+ 승률 ${(st.pp*100).toFixed(1)}%`,'r']);
  if(st.pop>=1)R.push(['이 맵에서 많이 나옴','r']);
  const tg=[...(myTop||[]).map(t=>[t,.8]),...(mineBan?S.up:S.ep).filter(Boolean).map(n=>[BY[n],1])];
- const hit=[];for(const[t,wgt]of tg){if(t===b)continue;const k=-(MD.c(t,b)+kpair(t,b)-kpair(b,t));if(k>=.05){s+=k*wgt;hit.push([t.ko,k])}}
+ const hit=[];for(const[t,wgt]of tg){if(t===b)continue;const k=-(MD.cs(t,b)+kpair(t,b)-kpair(b,t));if(k>=.05){s+=k*wgt;hit.push([t.ko,k])}}
  if(hit.length)R.push([hit.sort((x,y)=>y[1]-x[1]).slice(0,2).map(x=>`${x[0]} 카운터 ${pp(x[1])}`).join(', '),'r']);
  if(myTop&&myTop.includes(b)){s-=1;R.unshift(['내가 쓸 픽이라 밴 아까움','g'])}
  return{s,R,wp:sg(st.s)};
