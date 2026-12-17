@@ -69,7 +69,7 @@ if(LIVE){
  const byN=Object.fromEntries(D.maps.map(m=>[m.n,m])),ord=['gg','bb','ko','hz','he','bo'];
  const cur=MT.maps.filter(m=>m.recent>=20&&ord.includes(m.mode));
  if(cur.length>=12)MAPS=cur.sort((a,b)=>ord.indexOf(a.mode)-ord.indexOf(b.mode)||b.battles-a.battles).map(m=>{
-  const top=m.b.filter(x=>x[1]>=25).map(([n,g,w])=>[BYU[n]?BYU[n].en:tcase(n),+((w+10)/(g+20)*100).toFixed(1),g]).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const top=m.b.filter(x=>x[1]>=150).map(([n,g,w])=>[BYU[n]?BYU[n].en:tcase(n),+((w+10)/(g+20)*100).toFixed(1),g]).sort((a,b)=>b[1]-a[1]).slice(0,5);
   const base=byN[m.map];
   const bw=Object.fromEntries(m.b.map(([n,g,w])=>[BYU[n]?BYU[n].en:tcase(n),[g,w]]));
   return base?{...base,top,bw,img:m.img,live:m.battles}:{n:m.map,ko:'',m:m.mode,tr:[],top,bw,img:m.img,live:m.battles,g:{conf:'낮음',sum:'새로 경쟁전에 들어온 맵이라 지형 공략은 아직 정리하지 못했어. 실측 승률을 위주로 봐. '+GEN[m.mode],plan:[['왼쪽','라인 견제','자기 라인을 지키면서 상대 위치를 확인해.'],['가운데','앵커','가장 안 죽는 브롤러가 가운데에서 양쪽을 지원해.'],['오른쪽','라인 견제','왼쪽과 같이 라인을 지켜.']],keys:['공략 데이터가 쌓이면 업데이트돼.'],picks:top.slice(0,3).map(x=>x[0]),avoid:[],feats:[],obj:[],marks:[],routes:[[1,[[22,125],[22,90]]],[2,[[50,125],[50,90]]],[3,[[78,125],[78,90]]]]}};
@@ -198,8 +198,9 @@ function score2(b,side,isMe){PEN=0;
  let nc=0;
  if(rem>0){const z=stab(b,mi,rem,U,blind);nc=z.nc;PEN=z.pen;s-=z.pen;
   const lbl=blind?'선픽':'먼저 고르면';
-  if(z.worst[0]&&z.worst[0][2]>=.1)R.push([`${lbl} ${z.worst.slice(0,2).map(x=>x[0].ko).join('·')}에게 카운터 위험`,'r']);
-  P.push(['S',-z.pen,z.pen<=.03*rem?`쓸 만한 카운터 ${nc}명뿐이라 ${blind?'선픽':'지금 꺼내도'} 안전`:'']);
+  const risk=z.worst.filter(x=>x[1]*x[2]>=.06);
+  if(risk.length)R.push([`${lbl} ${risk.slice(0,2).map(x=>x[0].ko).join('·')}에게 카운터 위험`,'r']);
+  P.push(['S',-z.pen,!risk.length&&nc<=1?`${nc?'쓸 만한 카운터 1명뿐이라':'쓸 만한 카운터가 없어서'} ${blind?'선픽해도':'지금 꺼내도'} 안전`:'']);
   if(rem>=2&&(nc>=4||b.c==='A'))R.unshift(['후픽용','r']);}
  // 5) 조합 기본기(데이터가 다 못 잡는 부분만 약하게)
  const cs=mine.map(x=>x.c);

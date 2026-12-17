@@ -190,6 +190,11 @@ body.hasbar{padding-bottom:76px}
 .cp svg{width:14px;height:14px}
 .pw{font:12px "Lilita One",sans-serif;border-radius:7px;padding:2px 6px;background:var(--red);color:#fff;border:2px solid var(--edge);line-height:1}
 .pw.ok{background:var(--good)}
+.why{margin:6px 0 0;font-size:13px;font-weight:700;line-height:1.35;color:var(--ink)}
+.why:before{content:'근거 ';color:var(--mute);font-weight:900}
+.cf{font-size:11px;font-weight:900;padding:2px 7px;border-radius:6px;border:2px solid var(--edge);background:var(--sunk);color:var(--ink)}
+.cf.g{background:var(--good);color:#fff}.cf.r{background:var(--red);color:#fff}
+.late{font-size:11px;font-weight:900;padding:2px 7px;border-radius:6px;background:#9b4fe0;color:#fff;border:2px solid var(--edge)}
 .weak{border:3px dashed var(--red);border-radius:14px;padding:12px;margin-top:4px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:6px;margin-top:10px;max-height:440px;overflow:auto;padding:2px 2px 6px}
 .bb{min-height:46px;border:2px solid var(--edge);border-radius:12px;background:var(--card);font-size:14px;font-weight:900;padding:4px 6px 4px 4px;text-align:left;display:flex;align-items:center;gap:6px;color:var(--ink)}
@@ -488,12 +493,10 @@ function render(){
   const isMe=side==='u'&&a[1]===S.me;
   const left=order().findIndex(x=>x[0]===a[0]&&x[1]===a[1])+1;
   title=side==='e'?`상대가 고를 것 같은 픽 · ${left}번째`:isMe?`내 픽 추천 · ${left}번째 픽`:`팀원 픽 추천 · ${left}번째 픽`;
-  sub=side==='u'?(left===1?'선픽은 카운터당하기 어려운 브롤러 위주로 골랐어.':left===6?'막픽이라 상대 3명과의 상성을 가장 크게 반영했어.':'상대 픽, 밴, 우리 팀 빈 역할을 같이 봤어.'):'상대 차례야. 상대가 고를 만한 픽을 미리 보고 대비해.';
+  sub=side==='u'?(left===1?'선픽은 이 맵 블라인드 승률이 높고, 상대가 꺼낼 만한 카운터가 적은 안정 픽 위주로 골랐어.':left===6?'막픽이라 상대 3명과의 상성을 가장 크게 반영했어.':'상대 픽, 밴, 우리 팀 빈 역할을 같이 봤어.'):'상대 차례야. 상대가 고를 만한 픽을 미리 보고 대비해.';
   if(isMe&&accOn)sub+=' 내 계정에서 경쟁전에 쓸 수 있는 브롤러만 넣었어.';
   if(side==='u'&&!isMe)sub+=' 팀원 계정은 모르니까 전체 브롤러에서 골랐어.';
-  let p=pool;
-  if(isMe&&accOn){p=pool.filter(b=>usable(b.en));weak=pool.filter(b=>!usable(b.en)).map(b=>({b,...score(b,side,true)})).sort((x,y)=>y.s-x.s)}
-  list=p.map(b=>({b,...score(b,side,isMe)}));
+  list=E.recList(side,isMe);weak=list.weak;
  }
  list.sort((x,y)=>y.s-x.s);list=list.slice(0,8);REC=list;
  const mx=list.length?Math.max(...list.map(x=>x.s)):1,mn=list.length?Math.min(...list.map(x=>x.s)):0;
@@ -504,7 +507,7 @@ function render(){
  const riskSet=new Set(S.rank==='mid'?B.filter(b=>!U.has(b.en)).map(b=>({b,...banScore(b)})).sort((x,y)=>y.s-x.s).slice(0,3).map(x=>x.b.en):[]);
  const floor=list.length?list[list.length-1].s:0;
  const wk=weak.filter(x=>x.s>floor).slice(0,3);
- $('#rec').innerHTML=(list.map((x,i)=>`<button class="ri" data-n="${esc(x.b.en)}"><span class="rk">${i+1}</span><span><span class="nm">${tok(x.b)}<b>${esc(x.b.ko)}</b>${meCtx?badge(x.b.en):''}${cp(x.b.c)}<small>메타 ${x.b.mt}</small>${banCtx||!IT?'':`<span class="setb" data-set="${esc(x.b.en)}" role="button" tabindex="0">세팅</span>`}</span><div class="bar"><span style="width:${Math.round(30+70*(x.s-mn)/((mx-mn)||1))}%"></span></div><div class="chips">${x.wp&&!banCtx?chip(`예상 승률 ${(x.wp*100).toFixed(1)}%`,x.wp>=.5?'g':'r'):''}${x.R.slice(0,4).map(r=>chip(r[0],r[1])).join('')}${banCtx?'':(()=>{const ln=laneFor(x.b,MAPS[S.map]);return ln?chip('맡을 라인: '+ln):''})()}${riskSet.has(x.b.en)&&meCtx?chip('상대가 밴할 수도 있음','r'):''}</div></span><span class="add">넣기</span></button>`).join('')||'<p class="mute">모든 칸이 찼어.</p>')
+ $('#rec').innerHTML=(list.map((x,i)=>`<button class="ri" data-n="${esc(x.b.en)}"><span class="rk">${i+1}</span><span><span class="nm">${tok(x.b)}<b>${esc(x.b.ko)}</b>${meCtx?badge(x.b.en):''}${cp(x.b.c)}<small>메타 ${x.b.mt}</small>${x.conf&&!banCtx?`<span class="cf ${x.conf[1]}" title="이 맵 유효 표본 약 ${Math.round(x.ne||0).toLocaleString()}판">신뢰도 ${x.conf[0]}</span>`:''}${x.R.some(r=>r[0]==='후픽용')?'<span class="late">후픽용</span>':''}${banCtx||!IT?'':`<span class="setb" data-set="${esc(x.b.en)}" role="button" tabindex="0">세팅</span>`}</span>${x.why?`<p class="why">${esc(x.why)}</p>`:''}<div class="bar"><span style="width:${Math.round(30+70*(x.s-mn)/((mx-mn)||1))}%"></span></div><div class="chips">${x.wp&&!banCtx?chip(`예상 승률 ${(x.wp*100).toFixed(1)}%`,x.wp>=.5?'g':'r'):''}${x.R.filter(r=>r[0]!=='후픽용').slice(0,3).map(r=>chip(r[0],r[1])).join('')}${banCtx?'':(()=>{const ln=laneFor(x.b,MAPS[S.map]);return ln?chip('맡을 라인: '+ln):''})()}${riskSet.has(x.b.en)&&meCtx?chip('상대가 밴할 수도 있음','r'):''}</div></span><span class="add">넣기</span></button>`).join('')||'<p class="mute">모든 칸이 찼어.</p>')
   +(wk.length?`<div class="weak"><b>파워가 부족해서 뺀 브롤러</b><div class="chips">${wk.map(x=>chip(`${x.b.ko} (${pwTxt(x.b.en)})`,'r')).join('')}</div><small>이 맵에서는 위 추천보다 점수가 높아. 파워 11까지 키우면 다음부터 쓸 수 있어.</small></div>`:'');
  // grid
  const q=$('#q').value.trim().toLowerCase();
@@ -513,15 +516,16 @@ function render(){
  sbar();mineCard();
 }
 function analyze(){
- const u=teamVal('u'),e=teamVal('e');
- if(!u.me.length&&!e.me.length){$('#an').innerHTML='<p class="mute" style="margin:0">픽을 넣으면 두 팀의 역할 구성과 유리한 쪽을 추정해 줘.</p>';return}
- const d=u.v-e.v,p=Math.round(100/(1+Math.exp(-d/4)));
+ const um=S.up.filter(Boolean).map(n=>BY[n]),em=S.ep.filter(Boolean).map(n=>BY[n]);
+ if(!um.length&&!em.length){$('#an').innerHTML='<p class="mute" style="margin:0">픽을 넣으면 두 팀의 역할 구성과 유리한 쪽을 추정해 줘.</p>';return}
+ // 추천 칩의 '예상 승률'과 같은 모델(teamWP)로 통일. 실전 통계가 없을 때만 옛 역할 상성 공식 사용
+ const p=MD.on?Math.round(teamWP(um,em,S.map)*100):(()=>{const u=teamVal('u'),e=teamVal('e');return Math.round(100/(1+Math.exp(-(u.v-e.v)/4)))})();
  const role=me=>{const c={};me.forEach(b=>c[b.c]=(c[b.c]||0)+1);return Object.keys(c).map(k=>chip(CLS[k][0]+(c[k]>1?' ×'+c[k]:''),c[k]>1?'r':'')).join('')||'<small>아직 없음</small>'};
  const miss=me=>{if(me.length<2)return'';const cs=me.map(b=>b.c);const m=[];if(!cs.some(c=>c==='T'||c==='A'))m.push('앞라인');if(!cs.some(c=>'MCDR'.includes(c)))m.push('원거리 견제');return m.length?chip('빈 역할: '+m.join(', '),'r'):chip('역할 균형 좋음','g')};
- $('#an').innerHTML=`<div><small>유리도 추정 (픽 ${u.me.length}:${e.me.length})</small><div class="meter"><div style="background:var(--blue);width:${p}%">우리 ${p}%</div><div style="background:var(--red);width:${100-p}%;justify-content:flex-end">${100-p}% 상대</div></div></div>
- <div><b>우리 팀</b><div class="chips">${role(u.me)}${miss(u.me)}</div></div>
- <div><b>상대 팀</b><div class="chips">${role(e.me)}${miss(e.me)}</div></div>
- <small>맵 승률·시즌 승률·클래스 상성으로 계산한 참고용 추정치야. 실제 승률 예측이 아니야.</small>`;
+ $('#an').innerHTML=`<div><small>예상 승률 (픽 ${um.length}:${em.length})</small><div class="meter"><div style="background:var(--blue);width:${p}%">우리 ${p}%</div><div style="background:var(--red);width:${100-p}%;justify-content:flex-end">${100-p}% 상대</div></div></div>
+ <div><b>우리 팀</b><div class="chips">${role(um)}${miss(um)}</div></div>
+ <div><b>상대 팀</b><div class="chips">${role(em)}${miss(em)}</div></div>
+ <small>${MD.on?'추천 칩의 예상 승률과 같은 계산(신화+ 맵 승률·상성·시너지·조합)이야. 아직 안 고른 칸은 평균 브롤러로 봐.':'맵 승률·시즌 승률·클래스 상성으로 계산한 참고용 추정치야.'}</small>`;
 }
 const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 const cho=s=>[...s].map(c=>{const k=c.charCodeAt(0)-44032;return k>=0&&k<11172?CHO[Math.floor(k/588)]:c}).join('');
@@ -615,7 +619,10 @@ function mineCard(){const el=$('#mine');if(!(S.own&&hasAcc())&&!(S.up[S.me]&&IT)
  const l=B.filter(b=>!U.has(b.en)&&usable(b.en)).map(b=>({b,...score(b,'u',true)})).sort((x,y)=>y.s-x.s).slice(0,4);
  el.innerHTML=`<div class="mine"><b>지금 상황에서 내 계정 최선의 픽</b> <small class="mute">(${S.me+1}번째로 고르는 내 차례 기준)</small><div class="row2">${l.map(x=>`<button class="bb" data-n="${esc(x.b.en)}" style="min-height:44px">${tok(x.b)}<span>${esc(x.b.ko)}<br><small class="mute">${esc((x.R[0]||[''])[0])}</small></span></button>`).join('')}</div></div>`}
 // 맵 이미지가 없으면 브라우저에서 한 번 더 찾아보기
-if(MAPS.some(m=>!m.img))fetch('https://api.brawlapi.com/v1/maps').then(r=>r.ok?r.json():null).then(j=>{if(!j)return;const by={};(j.list||[]).forEach(m=>{if(m.imageUrl&&(!by[m.name]||!m.disabled))by[m.name]=m.imageUrl});let ch=0;MAPS.forEach(m=>{if(!m.img&&by[m.n]){m.img=by[m.n];ch++}});if(ch)render()}).catch(()=>{});
+// 실패하면 하루 동안 다시 요청하지 않음(저사양 PC에서 불필요한 요청 줄이기)
+let mapFail=0;try{mapFail=+localStorage.getItem('bpl-mapimg-fail')||0}catch(e){}
+const noteFail=()=>{try{localStorage.setItem('bpl-mapimg-fail',String(Date.now()))}catch(e){}};
+if(MAPS.some(m=>!m.img)&&Date.now()-mapFail>864e5)fetch('https://api.brawlapi.com/v1/maps').then(r=>r.ok?r.json():null).then(j=>{if(!j){noteFail();return}const by={};(j.list||[]).forEach(m=>{if(m.imageUrl&&(!by[m.name]||!m.disabled))by[m.name]=m.imageUrl});let ch=0;MAPS.forEach(m=>{if(!m.img&&by[m.n]){m.img=by[m.n];ch++}});if(ch)render()}).catch(noteFail);
 
 
 // tier view
