@@ -713,8 +713,8 @@ function tierOf(b){if(tv==='m')return b.mt;if(tv==='wr')return b.t;if(tv==='pk')
 function statOf(b){return tv==='m'?(MD.on?`종합 ${b.mr}위 · 강한 맵 ${b.topMaps}`:`종합 ${b.mr}위`):tv==='hw'?`${LIVE?'상위권':'마스터+'} ${b.hw}%`:tv==='wr'?`${b.wr}% · 사용 ${b.u}%`:`픽률 ${b.pk}등급`}
 // ===== 메타 리포트: 최근 이틀 vs 2주 평균 =====
 function report(){const el=$('#report');if(!el)return;if(!(MT&&MT.trend&&LIVE)){el.innerHTML='';return}
- const tot2=MT.trend.reduce((a,x)=>a+x[1],0)||1,totA=B.reduce((a,b)=>a+(b.lg||0),0)||1;
- const rows=MT.trend.map(([n,g,w])=>{const b=BYU[n];if(!b||!b.lg)return null;const w2=(w+20)/(g+40),wA=b.lw/b.lg;return{b,dp:g/tot2-b.lg/totA,dw:w2-wA,w2,g}}).filter(x=>x&&x.g>=150);
+ const tot2=MT.trend.reduce((a,x)=>a+x[1],0)||1,totA=MT.trend.reduce((a,x)=>a+(x[3]||0),0)||1;
+ const rows=MT.trend.map(([n,g,w,gA,wA])=>{const b=BYU[n];if(!b||!gA)return null;const w2=(w+20)/(g+40),wa=wA/gA;return{b,dp:g/tot2-gA/totA,dw:w2-wa,w2,g}}).filter(x=>x&&x.g>=150);
  const li=(arr,f)=>arr.map(x=>`<button class="bb" data-bsel2="${esc(x.b.en)}" style="width:100%;margin-top:6px">${tok(x.b)}<span style="flex:1;text-align:left">${esc(x.b.ko)}<br><small class="mute">${f(x)}</small></span></button>`).join('');
  const pu=rows.slice().sort((a,c)=>c.dp-a.dp).slice(0,4),pd=rows.slice().sort((a,c)=>a.dp-c.dp).slice(0,4),wu=rows.slice().sort((a,c)=>c.dw-a.dw).slice(0,4),wd=rows.slice().sort((a,c)=>a.dw-c.dw).slice(0,4);
  const pf=x=>`등장 ${x.dp>=0?'+':''}${(x.dp*100).toFixed(2)}%p · 승률 ${(x.w2*100).toFixed(1)}%`,wf=x=>`승률 ${(x.w2*100).toFixed(1)}% (${x.dw>=0?'+':''}${(x.dw*100).toFixed(1)}%p)`;
@@ -876,7 +876,7 @@ const bRow=(b,txt,t)=>`<button class="bb" data-bsel="${esc(b.en)}" style="min-he
 function todayCard(){const el=location.hash.startsWith('#brawler')?$('#today_b'):$('#today');if(!el)return;
  let pick=null,why='';
  if(MT&&MT.trend&&MT.trend.length&&LIVE){
-  const c=MT.trend.map(([n,g,w])=>{const b=BYU[n];if(!b||!b.lg)return null;const p2=(w+20)/(g+40),p14=b.lw/b.lg;return[b,p2,p14,g]}).filter(Boolean).filter(x=>x[3]>=300&&['S+','S','A'].includes(x[0].mt)).sort((x,y)=>(y[1]-y[2])-(x[1]-x[2]));
+  const c=MT.trend.map(([n,g,w,gA,wA])=>{const b=BYU[n];if(!b||!gA)return null;const p2=(w+20)/(g+40),p14=wA/gA;return[b,p2,p14,g]}).filter(Boolean).filter(x=>x[3]>=300&&['S+','S','A'].includes(x[0].mt)).sort((x,y)=>(y[1]-y[2])-(x[1]-x[2]));
   if(c.length){const[b,p2,p14,g]=c[0];pick=b;why=`최근 이틀 신화 이상 ${g.toLocaleString()}판에서 승률 ${(p2*100).toFixed(1)}%로, 2주 평균 ${(p14*100).toFixed(1)}%보다 ${((p2-p14)*100).toFixed(1)}%p 올랐어. 요즘 손이 가는 이유가 있다는 뜻이야.`}
  }
  if(!pick){const d=new Date(),k=d.getFullYear()*372+d.getMonth()*31+d.getDate(),top=B.filter(b=>b.mt==='S+'||b.mt==='S');pick=top[k%top.length];why=`이번 시즌 ${pick.mt} 티어 중에서 오늘 골라봤어.`}
@@ -920,8 +920,8 @@ function mapCard(m,i){const t=mapTops(i);return`<button class="card mc2" data-m=
 function home(){const el=$('#homebody');if(!el)return;
  const se=MT&&MT.season,BN2={low:'브론즈~골드',mid:'다이아몬드',myth:'신화~전설',high:'마스터 이상'};
  // 요즘 뜨는 브롤러: 최근 이틀 등장 비율이 2주 평균보다 많이 오른 순
- let rise=[];if(MT&&MT.trend&&LIVE){const tot2=MT.trend.reduce((a,x)=>a+x[1],0)||1,totA=B.reduce((a,b)=>a+(b.lg||0),0)||1;
-  rise=MT.trend.map(([n,g,w])=>{const b=BYU[n];if(!b||!b.lg)return null;return[b,g/tot2-b.lg/totA,(w+20)/(g+40)]}).filter(Boolean).sort((x,y)=>y[1]-x[1]).slice(0,6)}
+ let rise=[];if(MT&&MT.trend&&LIVE){const tot2=MT.trend.reduce((a,x)=>a+x[1],0)||1,totA=MT.trend.reduce((a,x)=>a+(x[3]||0),0)||1;
+  rise=MT.trend.map(([n,g,w,gA])=>{const b=BYU[n];if(!b||!gA)return null;return[b,g/tot2-gA/totA,(w+20)/(g+40)]}).filter(Boolean).sort((x,y)=>y[1]-x[1]).slice(0,6)}
  const top=B.slice().sort((a,c)=>(a.mr||999)-(c.mr||999)).slice(0,8);
  el.innerHTML=`<div class="card hhero"><div><h2 style="font-size:26px">밴픽, 이제 고민하지 말자</h2><p class="mute" style="margin:6px 0 0">${MT&&MT.band?BN2[MT.band]+' 구간':'신화 이상'} 실전 판으로 지금 맵·상대 조합·내 계정에 맞는 픽과 밴을 골라줘.${se&&se.season?` 새 시즌(${se.season.slice(5).replace('-','/')}~) 판 ${fmt(se.newBattles||0)}개 반영 중.`:''}</p></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn y" href="#draft" style="display:inline-flex;align-items:center;text-decoration:none">밴픽 시작하기</a><a class="btn" href="#player" style="display:inline-flex;align-items:center;text-decoration:none">내 계정 연결</a><a class="btn" href="#brawler" style="display:inline-flex;align-items:center;text-decoration:none">카운터 찾기</a></div></div>

@@ -336,9 +336,11 @@ async function build() {
   });
   // 최근 2일 vs 전체 기간: '오늘의 브롤러'(요즘 뜨는 브롤러)용. 신화 이상 판 기준
   const trend = [];
-  { const dir = path.join(STORE, 'days-hi'); const fs2 = existsSync(dir) ? (await readdir(dir)).filter(f => f.endsWith('.json')).sort().slice(-2) : [];
-    const t2 = {}; for (const f of fs2) { const d = await readJSON(path.join(dir, f), null); if (!d) continue; for (const [n, [g, w]] of Object.entries(d.all || {})) { const v = t2[n] || (t2[n] = [0, 0]); v[0] += g; v[1] += w; } }
-    for (const [n, [g, w]] of Object.entries(t2)) if (g >= 100) trend.push([n, g, w]); }
+  { const dir = path.join(STORE, 'days-hi'); const fsAll = existsSync(dir) ? (await readdir(dir)).filter(f => f.endsWith('.json')).sort().slice(-WINDOW_DAYS) : [];
+    const t2 = {}, tA = {}; const last2 = new Set(fsAll.slice(-2));
+    for (const f of fsAll) { const d = await readJSON(path.join(dir, f), null); if (!d) continue; for (const [n, [g, w]] of Object.entries(d.all || {})) { for (const o of last2.has(f) ? [t2, tA] : [tA]) { const v = o[n] || (o[n] = [0, 0]); v[0] += g; v[1] += w; } } }
+    // [이름, 최근 이틀 판, 승, 2주 판, 승] — 같은(신화 이상) 판끼리 비교
+    for (const [n, [g, w]] of Object.entries(t2)) if (g >= 100) trend.push([n, g, w, ...(tA[n] || [0, 0])]); }
   const model = await fitModel();
   const meta = mkMeta(agg, recent, use, { model: model?.pub || null });
   await writeJSON(OUT, meta);
