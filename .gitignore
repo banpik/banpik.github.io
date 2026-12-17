@@ -1,2 +1,4 @@
 store/
 node_modules/
+docs/meta.json
+docs/items.json
