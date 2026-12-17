@@ -56,7 +56,7 @@ nav a[aria-current=page]{background:var(--yel);color:#111;border-color:#0b1a4a;b
    <div class="pills"><span class="pill" id="upd">데이터 불러오는 중</span><span class="pill">통계 5곳 + 전문가 티어표</span></div>
   </div>
   <nav id="nav">
-   <a href="#draft">밴픽 도우미</a><a href="#player">내 계정</a><a href="#brawler">브롤러</a><a href="#tier">시즌 티어표</a><a href="#maps">경쟁전 맵</a><a href="#guide">가이드</a>
+   <a href="#home">홈</a><a href="#draft">밴픽 도우미</a><a href="#player">내 계정</a><a href="#brawler">브롤러</a><a href="#tier">시즌 티어표</a><a href="#maps">경쟁전 맵</a><a href="#guide">가이드</a>
   </nav>
  </div>
 </header>
@@ -95,6 +95,7 @@ nav a[aria-current=page]{background:var(--yel);color:#111;border-color:#0b1a4a;b
  <div class="mbox">
   <div class="mhd"><h2 id="pkt">브롤러 고르기</h2><button class="btn" id="pkx" aria-label="닫기">닫기</button></div>
   <input id="pkq" class="inp" placeholder="이름 또는 초성 (예: ㅁㅅㅌ, 행크, bolt)" autocomplete="off">
+  <div class="seg" id="pksort" style="margin-top:8px;flex-wrap:wrap"><button data-v="rec" aria-pressed="true">추천순</button><button data-v="wr">이 맵 세기</button><button data-v="pr">픽률</button><button data-v="cls">역할별</button><button data-v="pw">내 파워</button></div>
   <div id="pkrec" class="pkrec"></div>
   <div id="pkg" class="grid" style="max-height:none"></div>
  </div>
@@ -254,8 +255,9 @@ body.hasbar{padding-bottom:76px}
 .legend button[aria-pressed=true]{background:var(--yel);color:#111}
 .ttl{font-size:clamp(28px,5vw,38px)}
 </style>
+<section id="v-home" class="view wrap"><div id="homebody"></div></section>
 <section id="v-brawler" class="view wrap">
- <div class="card" id="today"></div>
+ <div class="card" id="today_b"></div>
  <div class="card" style="margin-top:14px">
   <h2 class="ttl">카운터 찾기</h2>
   <p class="mute" style="margin:6px 0 0">상대 브롤러를 1~3명 고르면, 지금 고른 맵(<span id="cfmap"></span>)에서 그 조합을 가장 잘 잡는 브롤러를 보여줘.</p>
@@ -649,7 +651,15 @@ function openBuild(en){const b=BY[en];if(!b)return;const it=IT&&IT[UP(en)];const
 const nm2=s=>String(s).toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
 $('#bdx').onclick=()=>{$('#bd').hidden=true;document.body.style.overflow=''};$('#bd').onclick=e=>{if(e.target.id==='bd'){$('#bd').hidden=true;document.body.style.overflow=''}};
 function actLabel(){const a=S.act;if(!a)return'드래프트 완료';const side=a[0][0]==='u'?'우리':'상대';if(a[0].endsWith('b'))return`${side} 밴`;const n=order().findIndex(x=>x[0]===a[0]&&x[1]===a[1])+1;return`${side} ${n}번째 픽${a[0]==='up'&&a[1]===S.me?' (나)':''}`}
-function pkGrid(){const q=$('#pkq').value.trim(),U=used();$('#pkg').innerHTML=B.filter(b=>matchB(b,q)).map(b=>`<button class="bb" data-n="${esc(b.en)}" ${U.has(b.en)?'disabled':''}>${tok(b)}<span style="flex:1">${esc(b.ko)}</span></button>`).join('')||'<p class="mute">찾는 브롤러가 없어.</p>'}
+let PKS='rec';
+function pkGrid(){const q=$('#pkq').value.trim(),U=used(),mi=S.map;
+ const st=b=>MD.on?MD.S[mi][b.en]:null,ri=Object.fromEntries(REC.map((x,i)=>[x.b.en,i]));
+ const key={rec:b=>(b.en in ri?-1000+ri[b.en]:0)-(MD.on?strength(b,mi):0),wr:b=>-(MD.on?st(b).m:0),pr:b=>-(MD.on?st(b).g:0),cls:b=>Object.keys(CLS).indexOf(b.c)*1e3-(MD.on?strength(b,mi):0),pw:b=>-pw(b.en)*10-(MD.on?strength(b,mi):0)}[PKS];
+ const l=B.filter(b=>matchB(b,q)).sort((x,y)=>key(x)-key(y));
+ const sub=b=>PKS==='wr'&&MD.on?pp(st(b).m):PKS==='pr'&&MD.on?`${fmt(st(b).g)}판`:PKS==='cls'?CLS[b.c][0]:PKS==='pw'?pwTxt(b.en):'';
+ $('#pkg').innerHTML=l.map(b=>`<button class="bb" data-n="${esc(b.en)}" ${U.has(b.en)?'disabled':''}>${tok(b)}<span style="flex:1;text-align:left">${esc(b.ko)}${sub(b)?`<br><small class="mute">${esc(sub(b))}</small>`:''}</span></button>`).join('')||'<p class="mute">찾는 브롤러가 없어.</p>'}
+const fmt=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+$('#pksort').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;PKS=b.dataset.v;document.querySelectorAll('#pksort button').forEach(x=>x.setAttribute('aria-pressed',String(x===b)));pkGrid()};
 function openPick(){if(!S.act)return;$('#pkt').textContent=actLabel()+' 고르기';$('#pkrec').innerHTML=(REC.length?'<small class="mute" style="width:100%;font-weight:900">추천</small>':'')+REC.slice(0,6).map(x=>`<button data-n="${esc(x.b.en)}">${tok(x.b)}${esc(x.b.ko)}</button>`).join('');$('#pkq').value='';pkGrid();$('#pk').hidden=false;document.body.style.overflow='hidden';setTimeout(()=>{try{$('#pkq').focus()}catch(e){}},50)}
 function closePick(){$('#pk').hidden=true;document.body.style.overflow=''}
 $('#pkq').oninput=pkGrid;$('#pkx').onclick=closePick;$('#pk').onclick=e=>{if(e.target.id==='pk')closePick()};
@@ -707,7 +717,7 @@ $('#tdet').onclick=e=>{if(e.target.id==='tclose')$('#tdet').innerHTML=''};
 $('#clsf').onclick=e=>{const b=e.target.closest('button');if(!b)return;cf=b.dataset.c||null;tier()};
 
 // maps view
-$('#maplist').innerHTML=MAPS.map((m,i)=>`<button class="card mc" data-m="${i}"><div class="mh" style="background-color:${MCOL[m.m]}"><small>${MODE[m.m]}${MKO[m.n]?' · '+esc(m.n):''}</small><h3>${esc(MKO[m.n]||m.n)}</h3></div><div class="mb"><div class="chips" style="margin-top:0">${m.tr.map(t=>chip(TRK[t])).join('')}</div>${m.top.map(([n,w])=>`<div class="mrow"><span style="display:flex;align-items:center;gap:6px">${dot(BY[n].c)}${esc(BY[n].ko)}</span><div class="bar"><span style="width:${(w-50)/12*100}%"></span></div><b class="num">${w}%</b></div>`).join('')}</div></button>`).join('');
+$('#maplist').innerHTML=MAPS.map((m,i)=>mapCard(m,i)).join('');if(0)MAPS.map((m,i)=>`<button class="card mc" data-m="${i}"><div class="mh" style="background-color:${MCOL[m.m]}"><small>${MODE[m.m]}${MKO[m.n]?' · '+esc(m.n):''}</small><h3>${esc(MKO[m.n]||m.n)}</h3></div><div class="mb"><div class="chips" style="margin-top:0">${m.tr.map(t=>chip(TRK[t])).join('')}</div>${m.top.map(([n,w])=>`<div class="mrow"><span style="display:flex;align-items:center;gap:6px">${dot(BY[n].c)}${esc(BY[n].ko)}</span><div class="bar"><span style="width:${(w-50)/12*100}%"></span></div><b class="num">${w}%</b></div>`).join('')}</div></button>`).join('');
 $('#maplist').onclick=e=>{const c=e.target.closest('[data-m]');if(!c)return;S.map=+c.dataset.m;location.hash='draft';render()};
 
 // player view
@@ -817,23 +827,23 @@ $('#parse').onclick=()=>{
 $('#papply').onclick=()=>{if(!parsed)return;for(const n in parsed)ACC.b[n]=Object.assign(ACC.b[n]||{},{p:parsed[n]});save();acct();$('#papply').hidden=true;$('#pmsg').textContent=`저장했어. 밴픽 도우미 내 픽 추천에 바로 반영돼.`};
 
 // routing
-const views=['draft','brawler','tier','maps','player','guide'];
+const views=['home','draft','brawler','tier','maps','player','guide'];
 // ===== 브롤러 탭: 오늘의 브롤러 · 카운터 찾기 · 브롤러 분석 =====
 let BSEL=null;const CF=[];
 const ctrV=(b,o)=>MD.on?MD.cs(b,o)+kpair(b,o)-kpair(o,b):(mx(b,o)/8); // b가 o를 상대로 얻는 이득(로짓)
 const synV=(a,b)=>MD.on?MD.y(a,b):(syn(a,b)/8);
 const mapStr=(b,mi)=>MD.on?MD.S[mi][b.en].m:0;
 const bRow=(b,txt,t)=>`<button class="bb" data-bsel="${esc(b.en)}" style="min-height:44px">${tok(b)}<span style="flex:1;text-align:left">${esc(b.ko)}<br><small class="${t==='r'?'':'mute'}">${esc(txt)}</small></span></button>`;
-function todayCard(){const el=$('#today');if(!el)return;
+function todayCard(){const el=location.hash.startsWith('#brawler')?$('#today_b'):$('#today');if(!el)return;
  let pick=null,why='';
  if(MT&&MT.trend&&MT.trend.length&&LIVE){
-  const c=MT.trend.map(([n,g,w])=>{const b=BYU[n];if(!b||!b.lg)return null;const p2=(w+20)/(g+40),p14=b.lw/b.lg;return[b,p2,p14,g]}).filter(Boolean).filter(x=>x[3]>=300).sort((x,y)=>(y[1]-y[2])-(x[1]-x[2]));
+  const c=MT.trend.map(([n,g,w])=>{const b=BYU[n];if(!b||!b.lg)return null;const p2=(w+20)/(g+40),p14=b.lw/b.lg;return[b,p2,p14,g]}).filter(Boolean).filter(x=>x[3]>=300&&['S+','S','A'].includes(x[0].mt)).sort((x,y)=>(y[1]-y[2])-(x[1]-x[2]));
   if(c.length){const[b,p2,p14,g]=c[0];pick=b;why=`최근 이틀 신화 이상 ${g.toLocaleString()}판에서 승률 ${(p2*100).toFixed(1)}%로, 2주 평균 ${(p14*100).toFixed(1)}%보다 ${((p2-p14)*100).toFixed(1)}%p 올랐어. 요즘 손이 가는 이유가 있다는 뜻이야.`}
  }
  if(!pick){const d=new Date(),k=d.getFullYear()*372+d.getMonth()*31+d.getDate(),top=B.filter(b=>b.mt==='S+'||b.mt==='S');pick=top[k%top.length];why=`이번 시즌 ${pick.mt} 티어 중에서 오늘 골라봤어.`}
  if(!pick){el.innerHTML='';return}
  let best=[];if(MD.on)best=MAPS.map((M,mi)=>[M,mapStr(pick,mi)]).sort((x,y)=>y[1]-x[1]).slice(0,3);
- el.innerHTML=`<h2 class="ttl">오늘의 브롤러</h2><div style="display:flex;gap:12px;align-items:center;margin-top:8px"><span style="transform:scale(1.6);margin:0 10px">${tok(pick)}</span><div><b style="font-size:22px">${esc(pick.ko)}</b> <small class="mute">${esc(CLS[pick.c][0])} · 메타 ${esc(pick.mt||'-')}</small><p style="margin:4px 0 0">${esc(why)}</p>${best.length?`<p class="mute" style="margin:4px 0 0">특히 강한 맵: ${best.map(([M])=>esc(MKO[M.n]||M.n)).join(', ')}</p>`:''}</div></div><button class="btn" data-bsel="${esc(pick.en)}" style="margin-top:10px">자세히 보기</button>`}
+ el.innerHTML=`<h2 class="ttl">오늘의 브롤러</h2><div style="display:flex;gap:12px;align-items:center;margin-top:8px"><span class="bigtok">${tok(pick)}</span><div><b style="font-size:22px">${esc(pick.ko)}</b> <small class="mute">${esc(CLS[pick.c][0])} · 메타 ${esc(pick.mt||'-')}</small><p style="margin:4px 0 0">${esc(why)}</p>${best.length?`<p class="mute" style="margin:4px 0 0">특히 강한 맵: ${best.map(([M])=>esc(MKO[M.n]||M.n)).join(', ')}</p>`:''}</div></div><button class="btn" data-bsel="${esc(pick.en)}" data-bsel2="${esc(pick.en)}" style="margin-top:10px">자세히 보기</button>`}
 function cfRender(){const M=MAPS[S.map],mi=S.map;$('#cfmap').textContent=`${MODE[M.m]} · ${MKO[M.n]||M.n}`;
  $('#cfsel').innerHTML=CF.length?CF.map(n=>`<button class="chip r" data-cfx="${esc(n)}" style="border:none;cursor:pointer">${esc(BY[n].ko)} ✕</button>`).join('')+`<button class="chip" data-cfclr="1" style="border:none;cursor:pointer">모두 지우기</button>`:'<span class="mute">아래 브롤러 분석에서 브롤러를 고르고 \'카운터 찾기에 추가\'를 눌러.</span>';
  if(!CF.length){$('#cfout').innerHTML='';return}
@@ -860,12 +870,36 @@ document.addEventListener('click',ev=>{const t=ev.target.closest('[data-bsel],[d
  if(t.dataset.cfx){CF.splice(CF.indexOf(t.dataset.cfx),1);cfRender();return}
  if(t.dataset.cfclr){CF.length=0;cfRender();return}
  BSEL=t.dataset.bsel;bGrid();bDetail();$('#bdet').scrollIntoView({behavior:'smooth',block:'start'})});
+// ===== 맵 카드(경쟁전 맵 탭·홈 공용): 실제 맵 이미지 + 이 맵 픽 TOP5 + 밴 TOP3 =====
+function mapTops(mi){if(!MD.on){const m=MAPS[mi];return{pk:(m.top||[]).map(([n])=>BY[n]).filter(Boolean).slice(0,5),bn:[]}}
+ const arr=B.map(b=>[b,strength(b,mi),MD.S[mi][b.en]]).sort((x,y)=>y[1]-x[1]);
+ const bn=B.map(b=>{const st=MD.S[mi][b.en];return[b,Math.max(0,st.m)*(1+Math.max(0,st.pop))]}).sort((x,y)=>y[1]-x[1]).slice(0,3).map(x=>x[0]);
+ return{pk:arr.slice(0,5).map(x=>x[0]),bn}}
+function mapCard(m,i){const t=mapTops(i);return`<button class="card mc2" data-m="${i}"><div class="mimg" style="--mc:${MCOL[m.m]}">${m.img?`<img src="${esc(m.img)}" alt="" loading="lazy" onerror="this.remove()">`:''}<span class="mtag">${esc(MODE[m.m])}</span></div><div class="mb2"><b>${esc(MKO[m.n]||m.n)}</b><small class="mute">${esc(m.n)}</small>
+ <div class="mrow2"><small>픽</small>${t.pk.map(b=>tok(b)).join('')}</div>${t.bn.length?`<div class="mrow2"><small>밴</small>${t.bn.map(b=>tok(b)).join('')}</div>`:''}</div></button>`}
+// ===== 홈 =====
+function home(){const el=$('#homebody');if(!el)return;
+ const se=MT&&MT.season,BN2={low:'브론즈~골드',mid:'다이아몬드',myth:'신화~전설',high:'마스터 이상'};
+ // 요즘 뜨는 브롤러: 최근 이틀 등장 비율이 2주 평균보다 많이 오른 순
+ let rise=[];if(MT&&MT.trend&&LIVE){const tot2=MT.trend.reduce((a,x)=>a+x[1],0)||1,totA=B.reduce((a,b)=>a+(b.lg||0),0)||1;
+  rise=MT.trend.map(([n,g,w])=>{const b=BYU[n];if(!b||!b.lg)return null;return[b,g/tot2-b.lg/totA,(w+20)/(g+40)]}).filter(Boolean).sort((x,y)=>y[1]-x[1]).slice(0,6)}
+ const top=B.slice().sort((a,c)=>(a.mr||999)-(c.mr||999)).slice(0,8);
+ el.innerHTML=`<div class="card hhero"><div><h2 style="font-size:26px">밴픽, 이제 고민하지 말자</h2><p class="mute" style="margin:6px 0 0">${MT&&MT.band?BN2[MT.band]+' 구간':'신화 이상'} 실전 판으로 지금 맵·상대 조합·내 계정에 맞는 픽과 밴을 골라줘.${se&&se.season?` 새 시즌(${se.season.slice(5).replace('-','/')}~) 판 ${fmt(se.newBattles||0)}개 반영 중.`:''}</p></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn y" href="#draft" style="display:inline-flex;align-items:center;text-decoration:none">밴픽 시작하기</a><a class="btn" href="#player" style="display:inline-flex;align-items:center;text-decoration:none">내 계정 연결</a><a class="btn" href="#brawler" style="display:inline-flex;align-items:center;text-decoration:none">카운터 찾기</a></div></div>
+ <div class="hgrid"><div class="card" id="today"></div>
+  <div class="card"><h2 class="ttl">요즘 뜨는 브롤러</h2><p class="mute" style="margin:4px 0 8px;font-size:13px">최근 이틀 신화 이상 판에서 등장이 가장 많이 늘어난 브롤러</p>${rise.length?rise.map(([b,d,wr])=>`<button class="bb" data-bsel2="${esc(b.en)}" style="width:100%;margin-top:6px">${tok(b)}<span style="flex:1;text-align:left">${esc(b.ko)}<br><small class="mute">등장 ${d>=0?'+':''}${(d*100).toFixed(1)}%p · 최근 승률 ${(wr*100).toFixed(1)}%</small></span></button>`).join(''):'<p class="mute">데이터를 모으는 중이야.</p>'}</div>
+  <div class="card"><h2 class="ttl">지금 메타 TOP 8</h2><p class="mute" style="margin:4px 0 8px;font-size:13px">맵 24개에서 꾸준히 센 순서 · <a href="#tier">전체 티어표</a></p><div class="topgrid">${top.map(b=>`<button class="bb" data-bsel2="${esc(b.en)}">${tok(b)}<span style="flex:1;text-align:left">${esc(b.ko)}<br><small class="mute">${esc(b.mt||'')}</small></span></button>`).join('')}</div></div></div>
+ <div class="card" style="margin-top:14px"><h2 class="ttl">지금 경쟁전 맵</h2><p class="mute" style="margin:4px 0 0;font-size:13px">맵을 누르면 그 맵으로 밴픽 도우미가 열려.</p></div>
+ <div class="maps2">${MAPS.map((m,i)=>mapCard(m,i)).join('')}</div>`;
+ todayCard()}
+document.addEventListener('click',ev=>{const t=ev.target.closest('[data-bsel2]');if(t&&!t.closest('#v-brawler')){BSEL=t.dataset.bsel2;if(location.hash==='#brawler')bview();else location.hash='#brawler';return}
+ const mc=ev.target.closest('.mc2');if(mc&&(mc.closest('#v-home')||mc.closest('#v-maps'))){S.map=+mc.dataset.m;save();location.hash='#draft'}});
 function route(){
- const h=location.hash.slice(1);const v=views.includes(h)?h:'draft';
+ const h=location.hash.slice(1).split('?')[0];const v=views.includes(h)?h:(h?'draft':'home');
  views.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));
  $('#draft-lower').style.display=v==='draft'?'':'none';
  document.querySelectorAll('#nav a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
- if(v==='tier')tier();if(v==='brawler')bview();if(v==='player')acct();if(v==='draft')render();
+ if(v==='home')home();if(v==='tier')tier();if(v==='brawler')bview();if(v==='player')acct();if(v==='draft')render();
 }
 addEventListener('hashchange',()=>{route();sbar()});
 route();
@@ -937,6 +971,21 @@ nav a[aria-current=page]{background:rgba(255,201,60,.14)!important;color:var(--y
 .maphero b{font-size:18px}
 .mapbtn #mapthumb{display:none}
 @media(max-width:700px){.maphero{padding:8px;gap:10px}.maphero img{width:58px;height:78px}.maphero .tok{width:28px;height:28px}.maphero b{font-size:16px}}
+.bigtok{flex:none;width:76px;height:76px;display:block}.bigtok .tok{width:76px;height:76px;border-radius:18px}
+.hhero{background:radial-gradient(600px 200px at 85% 0,rgba(255,201,60,.18),transparent 70%),linear-gradient(160deg,#1a2a5c,#121a2e)!important}
+.hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px;margin-top:14px}
+.topgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.maps2,#maplist{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:12px;margin-top:12px}
+.mc2{padding:0!important;overflow:hidden;text-align:left;color:var(--ink);cursor:pointer;display:flex;flex-direction:column}
+.mc2:hover{border-color:#3a4c7c!important}
+.mimg{position:relative;height:150px;background:linear-gradient(160deg,var(--mc),#0e1529);overflow:hidden}
+.mimg img{width:100%;height:100%;object-fit:cover;object-position:center 40%;opacity:.92}
+.mtag{position:absolute;left:10px;top:10px;background:rgba(10,15,30,.78);border:1px solid rgba(255,255,255,.15);padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700}
+.mb2{padding:10px 12px 12px;display:flex;flex-direction:column;gap:2px}
+.mb2 b{font-size:17px}
+.mrow2{display:flex;align-items:center;gap:4px;margin-top:6px}
+.mrow2 small{width:22px;color:var(--mute);font-weight:700}
+.mrow2 .tok{width:32px;height:32px}
 .seasonbar{margin:10px 0 0;padding:8px 12px;border-radius:12px;background:rgba(52,102,240,.14);border:1px solid rgba(52,102,240,.35);font-size:13px}
 </style>
 </body>
