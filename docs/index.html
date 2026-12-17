@@ -328,6 +328,15 @@ body.hasbar{padding-bottom:76px}
   <p class="mute" style="margin:6px 0 0">내 파워 레벨을 넣어두면 밴픽 도우미가 경쟁전에서 못 쓰는 브롤러(파워 11 미만)는 내 픽 추천에서 빼. 친구가 이 링크를 열면 친구 계정은 친구 브라우저에 따로 저장돼서 서로 안 섞여.</p>
   <div class="chips" id="accsum" style="margin-top:12px"></div>
  </div>
+ <div class="card" style="margin-top:14px" id="upcard">
+  <h2 class="ttl">키우기 추천</h2>
+  <p class="mute" style="margin:6px 0 0">내 계정 파워 레벨과 가진 재화를 보고, 지금 경쟁전 메타에서 파워 11로 올렸을 때 가장 이득인 브롤러를 골라줘. 재화는 게임 화면 위쪽 숫자를 그대로 넣으면 돼(공식 API로는 재화가 안 보여서 직접 입력).</p>
+  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
+   <label class="sel" style="flex:1 1 140px">코인<input id="ucoin" class="inp" inputmode="numeric" placeholder="예: 12000"></label>
+   <label class="sel" style="flex:1 1 140px">파워 포인트<input id="upp" class="inp" inputmode="numeric" placeholder="예: 5000"></label>
+  </div>
+  <div id="upout" style="margin-top:10px"></div>
+ </div>
  <div class="card" style="margin-top:14px">
   <h2 style="font-size:24px">1. 태그로 Brawlify 열기</h2>
   <form id="tagf" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px">
@@ -734,6 +743,35 @@ function accSum(){
  const ok=B.filter(b=>usable(b.en)).length,low=v.filter(p=>p>0&&p<11).length,no=v.filter(p=>!p).length,f=B.filter(b=>fav(b.en)).length;
  $('#accsum').innerHTML=chip('이번 시즌 무료 맥스(자동으로 쓸 수 있음): '+[...FREE].map(n=>BY[n]?BY[n].ko:n).join('·'),'g')+(hasAcc()?[chip(`경쟁전 가능 ${ok}명`,'g'),chip(`파워 부족 ${low}명`,'r'),chip(`미보유 ${no}명`),chip(`★ 주력 ${f}명`)].join(''):chip('아직 입력한 브롤러가 없어. 붙여넣기로 가져오거나 아래에서 파워를 골라.','r'));
 }
+// ===== 키우기 추천 =====
+// 파워 n → n+1 비용 [파워 포인트, 코인] (2026 기준 공식 비용표)
+const UPC={2:[20,20],3:[30,35],4:[50,75],5:[80,140],6:[130,290],7:[210,480],8:[340,800],9:[550,1250],10:[890,1875],11:[1440,2800]};
+const costTo11=p=>{let pp=0,c=0;for(let l=Math.max(2,p+1);l<=11;l++){pp+=UPC[l][0];c+=UPC[l][1]}return[pp,c]};
+function upgradePlan(){const el=$('#upout');if(!el)return;
+ try{localStorage.setItem('bpl-res',JSON.stringify({c:$('#ucoin').value,p:$('#upp').value}))}catch(e){}
+ if(!hasAcc()){el.innerHTML='<p class="mute">먼저 위에서 태그로 계정을 불러오거나 아래에서 파워 레벨을 넣어줘.</p>';return}
+ const coin=+($('#ucoin').value||0)||0,ppt=+($('#upp').value||0)||0,nM=MAPS.length;
+ // 내 경쟁전 풀(파워 11 + 이번 시즌 무료 맥스)로 맵마다 낼 수 있는 가장 센 브롤러
+ const pool=B.filter(b=>usable(b.en)),bestOf=mi=>Math.max(-.3,...pool.map(b=>MD.on?MD.S[mi][b.en].m:0));
+ const best=MAPS.map((_,mi)=>bestOf(mi));
+ const T10=MAPS.map((_,mi)=>new Set(MD.on?B.map(b=>[b.en,strength(b,mi)]).sort((x,y)=>y[1]-x[1]).slice(0,10).map(x=>x[0]):[]));
+ const cand=B.filter(b=>!usable(b.en)&&pw(b.en)>0).map(b=>{
+  // 맵 커버: 이 브롤러가 생기면 내 풀의 맵별 최고 세기가 얼마나 올라가나 + 그 맵에서 상위권인지
+  let cov=0,top=0,good=[];MAPS.forEach((M,mi)=>{const v=MD.on?MD.S[mi][b.en].m:0;const g=Math.max(0,v-best[mi]);cov+=g;if(g>.03)good.push([M,g]);if(T10[mi].has(b.en))top++});
+  const meta=clamp((b.m||0)/2,-1,1.5);const [pp,c]=costTo11(pw(b.en));
+  const val=cov/nM*6+meta*.25+top/nM*.4;const cost=(pp/3740+c/7765)/2;
+  return{b,val,cost,score:val/Math.sqrt(.15+cost),pp,c,good:good.sort((x,y)=>y[1]-x[1]).slice(0,3),top}}).sort((x,y)=>y.score-x.score);
+ // 지금 재화로 살 수 있는 만큼 위에서부터 담기
+ let rc=coin,rp=ppt;const can=[];for(const x of cand){if(x.pp<=rp&&x.c<=rc){rc-=x.c;rp-=x.pp;can.push(x.b.en)}}
+ const nOk=pool.length,row=(x,i)=>`<div class="ri" style="cursor:default"><span class="rk">${i+1}</span><span><span class="nm">${tok(x.b)}<b>${esc(x.b.ko)}</b>${cp(x.b.c)}<small>메타 ${x.b.mt} · 지금 파워 ${pw(x.b.en)}</small>${can.includes(x.b.en)?chip('지금 재화로 가능','g'):''}</span>
+  <div class="chips">${chip(`파워 11까지 파워 포인트 ${x.pp.toLocaleString()} · 코인 ${x.c.toLocaleString()}`)}${chip(`상위 10픽 안에 드는 맵 ${x.top}개 / ${nM}`,x.top>=4?'g':'')}${x.good.length?chip('내 풀에 없던 맵 강자: '+x.good.map(([M])=>MKO[M.n]||M.n).join(', '),'g'):chip('이미 비슷한 브롤러가 있어서 커버 이득은 적음')}</div></span></div>`;
+ const weakMaps=MAPS.map((M,mi)=>[M,best[mi]]).sort((x,y)=>x[1]-y[1]).slice(0,3);
+ el.innerHTML=`<p style="margin:0 0 8px">경쟁전에 쓸 수 있는 브롤러 <b>${nOk}명</b>${FREE.size?` (이번 시즌 무료 맥스 ${[...FREE].map(n=>BY[n]?BY[n].ko:n).join('·')} 포함)`:''}. 지금 풀이 가장 약한 맵: <b>${weakMaps.map(([M])=>esc(MKO[M.n]||M.n)).join(', ')}</b></p>`+
+  (cand.length?`<div class="rec">${cand.slice(0,8).map(row).join('')}</div>`:'<p class="mute">키울 후보가 없어. (파워 1 이상인데 11 미만인 브롤러가 없음)</p>')+
+  (coin||ppt?`<p class="mute" style="margin-top:8px">지금 재화로 추천 순서대로 올리면: ${can.length?can.map(n=>BY[n].ko).join(' → ')+` (남는 코인 ${rc.toLocaleString()}, 파워 포인트 ${rp.toLocaleString()})`:'아직 한 명도 파워 11까지는 못 올려. 위 1순위부터 모아봐.'}</p>`:'')+
+  `<p class="mute" style="font-size:12px;margin-top:6px">점수 = 이 브롤러가 생기면 내 경쟁전 풀의 맵별 최고 세기가 얼마나 올라가는지 + 지금 메타 순위 + 상위권 맵 수, 이걸 남은 비용으로 나눠. 이번 시즌 무료 맥스는 이미 쓸 수 있어서 빼.</p>`}
+try{const r=JSON.parse(localStorage.getItem('bpl-res')||'{}');if(r.c)$('#ucoin').value=r.c;if(r.p)$('#upp').value=r.p}catch(e){}
+$('#ucoin').oninput=upgradePlan;$('#upp').oninput=upgradePlan;
 function acct(){
  const q=$('#af').value.trim().toLowerCase(),fl=$('#afl').value;
  const l=B.slice().sort((a,b)=>a.ko.localeCompare(b.ko,'ko')).filter(b=>{const p=pw(b.en);
@@ -742,7 +780,7 @@ function acct(){
  $('#agrid').innerHTML=l.map(b=>{const p=pw(b.en);
   const o=[[0,'없음'],...[...Array(11)].map((_,i)=>[i+1,'파워 '+(i+1)]),[12,'무료 맥스']].map(([v,t])=>`<option value="${v}" ${v===p?'selected':''}>${t}</option>`).join('');
   return`<div class="ac ${p?'':'no'}">${tok(b)}<span>${esc(b.ko)}</span><select data-n="${esc(b.en)}" aria-label="${esc(b.ko)} 파워">${o}</select><button data-f="${esc(b.en)}" aria-pressed="${fav(b.en)}" aria-label="${esc(b.ko)} 주력">★</button></div>`}).join('')||'<p class="mute">조건에 맞는 브롤러가 없어.</p>';
- accSum();
+ accSum();upgradePlan();
 }
 $('#af').oninput=acct;$('#afl').onchange=acct;
 $('#agrid').onchange=e=>{const n=e.target.dataset.n;if(!n)return;const p=+e.target.value;ACC.b[n]=Object.assign(ACC.b[n]||{},{p});e.target.closest('.ac').classList.toggle('no',!p);save();accSum()};
