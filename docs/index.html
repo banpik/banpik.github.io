@@ -457,7 +457,7 @@ function slotHTML(k,i){
  const ord=ban?'':(order().findIndex(x=>x[0]===k&&x[1]===i)+1)+'번째 픽'+(k==='up'&&i===S.me?' · 나':'');
  return `<button class="slot ${ban?'ban':''} ${n?'f':''} ${a?'act':''}" data-k="${k}" data-i="${i}">${n?tok(BY[n])+'<span>'+esc(BY[n].ko)+'</span>':(ban?'밴':'')}<i>${n?'눌러서 빼기':ord}</i></button>`;
 }
-let REC=[];
+let REC=[],GK='';
 function render(){
  mapSel.value=S.map;$('#rank').value=S.rank;
  document.querySelectorAll('#order button').forEach(b=>b.setAttribute('aria-pressed',String((b.dataset.v==='1')===S.first)));
@@ -511,7 +511,7 @@ function render(){
   +(wk.length?`<div class="weak"><b>파워가 부족해서 뺀 브롤러</b><div class="chips">${wk.map(x=>chip(`${x.b.ko} (${pwTxt(x.b.en)})`,'r')).join('')}</div><small>이 맵에서는 위 추천보다 점수가 높아. 파워 11까지 키우면 다음부터 쓸 수 있어.</small></div>`:'');
  // grid
  const q=$('#q').value.trim().toLowerCase();
- $('#grid').innerHTML=B.filter(b=>matchB(b,q)).map(b=>`<button class="bb" data-n="${esc(b.en)}" ${U.has(b.en)?'disabled':''}>${tok(b)}<span style="flex:1">${esc(b.ko)}</span>${badge(b.en)}</button>`).join('');
+ const gk=q+'|'+[...U].join()+'|'+hasAcc()+'|'+Object.values(ACC.b).reduce((a,x)=>a+(x.p||0),0);if(gk!==GK){GK=gk;$('#grid').innerHTML=B.filter(b=>matchB(b,q)).map(b=>`<button class="bb" data-n="${esc(b.en)}" ${U.has(b.en)?'disabled':''}>${tok(b)}<span style="flex:1">${esc(b.ko)}</span>${badge(b.en)}</button>`).join('')} // 바뀐 게 없으면 브롤러 목록은 다시 안 그림(저사양 PC)
  analyze();save();
  sbar();mineCard();
 }

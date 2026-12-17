@@ -157,7 +157,8 @@ let OPK='',OPV=null;
 function oppPool(mi,U,blind){const key=mi+'|'+blind+'|'+[...U].join(',');if(key===OPK)return OPV;OPK=key;const arr=B.filter(o=>!U.has(o.en)).map(o=>[o,STRB(o,mi,blind)]).sort((x,y)=>y[1]-x[1]),v12=(arr[Math.min(11,arr.length-1)]||[0,0])[1];
  return OPV=arr.map(([o,v])=>[o,v,v12])}
 // 나를 잡는 정도: 대칭 상성 + 역할 상식(탱커 잡기·원거리 파고들기 등)
-const threat=(b,o)=>-(MD.cs(b,o)+kpair(b,o)-kpair(o,b));
+let THM=null;
+const threat=(b,o)=>{if(!THM)THM=new Float64Array(B.length*B.length).fill(NaN);const k=b.i*B.length+o.i,c=THM[k];if(c===c)return c;return THM[k]=-(MD.cs(b,o)+kpair(b,o)-kpair(o,b))};
 // 선픽 안정성 S_first: 남은 상대 픽 r개가 나를 가장 잘 잡는 픽이라고 보고 위험을 더함 + 쓸 만한 카운터 수
 // 상대가 실제로 꺼낼 확률 v(o)는 '그 맵 가치 + 나를 잡는 이득'으로 계산: 맵에선 평범해도 나를 크게 잡으면 꺼냄
 function stab(b,mi,rem,U,blind){const pool=oppPool(mi,U,blind).filter(([o])=>o!==b);
@@ -172,6 +173,7 @@ function countersOf(b,mi){return stab(b,mi,3,new Set(),true).ctr.map(x=>x[0])}
 // 신뢰도: 그 맵 유효 표본 n_eff = 맵 판수 + 0.25×모드 판수 + 0.05×전체 판수
 const confOf=st=>st.ne>=300?['높음','g']:st.ne>=100?['보통','']:['낮음(참고만)','r'];
 const pct=p=>(p*100).toFixed(1)+'%';
+const fmt=n=>String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,','); // toLocaleString보다 훨씬 빠름
 function score2(b,side,isMe){PEN=0;
  const mi=S.map,M=MAPS[mi],st=MD.S[mi][b.en],R=[],P=[];
  const mine=(side==='u'?S.up:S.ep).filter(Boolean).map(n=>BY[n]);
@@ -179,7 +181,7 @@ function score2(b,side,isMe){PEN=0;
  const U=used(),rem=remAfter(side),blind=!mine.length&&!opp.length; // 아무도 안 고른 첫 픽 = 블라인드
  // 1) 맵 가치 V (첫 픽은 블라인드 승률)
  let s=STRB(b,mi,blind);
- const vTxt=st.g>=30?`이 맵 신화+ ${blind&&Math.abs(st.vd||0)>=.01?'블라인드 ':''}승률 ${pct(blind?sg(lg(st.pp)+(st.vd||0)):st.pp)} (${st.g.toLocaleString()}판)`:`${MODE[M.m]} 승률 ${pct(st.pm)} (이 맵 표본 적음)`;
+ const vTxt=st.g>=30?`이 맵 신화+ ${blind&&Math.abs(st.vd||0)>=.01?'블라인드 ':''}승률 ${pct(blind?sg(lg(st.pp)+(st.vd||0)):st.pp)} (${fmt(st.g)}판)`:`${MODE[M.m]} 승률 ${pct(st.pm)} (이 맵 표본 적음)`;
  P.push(['V',s-STRB(B[0],mi,false)*0,vTxt]);
  if(st.g>=30){const d=st.pp-.5;if(d<=-.02)R.push([`이 맵 승률 ${pct(st.pp)}로 약함`,'r'])}
  if(st.pop>=1)R.push(['고수들이 이 맵에서 자주 고름','g']);
@@ -244,7 +246,7 @@ function banScore2(b,myTop,mineBan){
  if(hit.length)R.push([hit.sort((x,y)=>y[1]-x[1]).slice(0,2).map(x=>`${x[0]} 카운터 ${pp(x[1])}`).join(', '),'r']);
  const pb=+PROB[b.en]||0;s+=NU*pb;if(pb>=.25)R.push([`프로 경기 밴 ${Math.round(pb*100)}%`,'r']);
  if(myTop&&myTop.includes(b)){s-=1;R.unshift(['내가 쓸 픽이라 밴 아까움','g'])}
- const why=[hit.length?`우리 예정 픽 ${hit.slice(0,2).map(x=>x[0]).join('·')}을 잡음`:'',vb>v12?`이 맵 블라인드 승률 ${pct(sg(lg(st.pp)+(st.vd||0)))} (${st.g.toLocaleString()}판)`:''].filter(Boolean).slice(0,2).join(' · ');
+ const why=[hit.length?`우리 예정 픽 ${hit.slice(0,2).map(x=>x[0]).join('·')}을 잡음`:'',vb>v12?`이 맵 블라인드 승률 ${pct(sg(lg(st.pp)+(st.vd||0)))} (${fmt(st.g)}판)`:''].filter(Boolean).slice(0,2).join(' · ');
  return{s,R,why,conf:confOf(st),wp:sg(st.s)};
 }
 // ===== 시즌 티어표(종합 메타) 다시 계산 =====
