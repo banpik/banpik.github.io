@@ -223,18 +223,28 @@ function recList(side,isMe){const U=used(),pool=B.filter(b=>!U.has(b.en)),accOn=
  let list=p.map(b=>({b,...score(b,side,isMe)})).sort((x,y)=>y.s-x.s);
  if(MD.on){const bad=list.slice(0,3).filter(x=>x.first&&x.nc>=5);if(bad.length){list=list.filter(x=>!bad.includes(x));list.splice(3,0,...bad)}}
  list.weak=weak;return list}
+// 밴 위협도 T_ban = P_opp(b)·(V_blind(b) − V_12)⁺ + μ·Σ_우리 예정 픽 b가 그 픽을 잡는 정도 + ν·프로 밴율(b)
+const PROB=D.proBans||{},MU=.8,NU=.05;
 function banScore2(b,myTop,mineBan){
  const mi=S.map,st=MD.S[mi][b.en],R=[],U=used();
- const vals=B.filter(o=>!U.has(o.en)).map(o=>strength(o,mi)).sort((x,y)=>y-x),repl=vals[Math.min(9,vals.length-1)]||0;
- let s=Math.max(0,strength(b,mi)-repl);
- if(mineBan&&S.first&&S.rank!=='mid')s*=.7; // 우리가 선픽이면 제일 센 건 밴 말고 우리가 가져가도 됨
- if(st.g>=30&&st.pp>=.52)R.push([`이 맵 신화+ 승률 ${(st.pp*100).toFixed(1)}%`,'r']);
+ const arr=oppPool(mi,U,true),v12=arr.length?arr[0][2]:0,rk=arr.findIndex(x=>x[0]===b),vb=STRB(b,mi,true);
+ // P_opp: 상대가 실제로 b를 가져갈 확률. 밴하는 팀이 이어서 선픽이면 1위는 직접 가져가면 되니까 낮게
+ const banTeamFirst=mineBan===false?!S.first:S.first;let P=1;
+ if(banTeamFirst&&S.rank!=='mid'){if(rk===0)P=.35;else if(rk===1)P=.85}
+ let s=P*Math.max(0,vb-v12);
+ if(st.g>=30&&st.pp>=.52)R.push([`이 맵 신화+ 승률 ${pct(st.pp)}`,'r']);
+ if(P<1&&rk===0)R.push(['우리가 선픽이라 밴보다 직접 가져가도 됨','g']);
  if(st.pop>=1)R.push(['이 맵에서 많이 나옴','r']);
- const tg=[...(myTop||[]).map(t=>[t,.8]),...(mineBan?S.up:S.ep).filter(Boolean).map(n=>[BY[n],1])];
- const hit=[];for(const[t,wgt]of tg){if(t===b)continue;const k=-(MD.cs(t,b)+kpair(t,b)-kpair(b,t));if(k>=.05){s+=k*wgt;hit.push([t.ko,k])}}
+ // 우리 예정 픽: 계정 기준 추천(myTop)이 있으면 그것, 없으면 이 맵 블라인드 상위 3명
+ const plan=(myTop&&myTop.length?myTop:arr.filter(x=>x[0]!==b).slice(0,3).map(x=>x[0])).map(t=>[t,.8]);
+ const tg=[...plan,...(mineBan===false?S.ep:S.up).filter(Boolean).map(n=>[BY[n],1])];
+ const hit=[];let sk=0,mk=0;for(const[t,wgt]of tg){if(t===b)continue;const k=threat(t,b);if(k>=.05){sk+=k*wgt;mk=Math.max(mk,k);hit.push([t.ko,k])}}
+ s+=MU*sk*sg((vb+.5*mk-v12)/.05); // 상대가 실제로 꺼낼 만해야 위협: 맵 가치 + 우리 픽을 잡는 이득
  if(hit.length)R.push([hit.sort((x,y)=>y[1]-x[1]).slice(0,2).map(x=>`${x[0]} 카운터 ${pp(x[1])}`).join(', '),'r']);
+ const pb=+PROB[b.en]||0;s+=NU*pb;if(pb>=.25)R.push([`프로 경기 밴 ${Math.round(pb*100)}%`,'r']);
  if(myTop&&myTop.includes(b)){s-=1;R.unshift(['내가 쓸 픽이라 밴 아까움','g'])}
- return{s,R,wp:sg(st.s)};
+ const why=[hit.length?`우리 예정 픽 ${hit.slice(0,2).map(x=>x[0]).join('·')}을 잡음`:'',vb>v12?`이 맵 블라인드 승률 ${pct(sg(lg(st.pp)+(st.vd||0)))} (${st.g.toLocaleString()}판)`:''].filter(Boolean).slice(0,2).join(' · ');
+ return{s,R,why,conf:confOf(st),wp:sg(st.s)};
 }
 // ===== 시즌 티어표(종합 메타) 다시 계산 =====
 // 단순 승률·사용률이 아니라 '지금 경쟁전 맵 24개에서 얼마나 자주, 얼마나 확실하게 상위 픽이 되나'로 매김.
