@@ -123,6 +123,7 @@ nav a[aria-current=page]{background:var(--yel);color:#111;border-color:#0b1a4a;b
    <div class="sel">우리 팀에서 내 차례<span class="seg" id="mepick"><button data-v="0">1</button><button data-v="1">2</button><button data-v="2">3</button></span></div>
    <div class="sel">내 계정<span class="seg"><button id="own" aria-pressed="true">반영</button></span></div>
   </div>
+  <div id="maphero"></div><div id="seasonbar"></div>
   <div class="info"><span id="mapinfo" class="mute"></span><span id="accinfo"></span></div>
  </div>
  <div class="board">
@@ -130,7 +131,7 @@ nav a[aria-current=page]{background:var(--yel);color:#111;border-color:#0b1a4a;b
   <div class="team e"><h3>상대 팀 <small id="eord"></small></h3><div class="lbl">밴</div><div class="slots" id="eb"></div><div class="lbl">픽</div><div class="slots" id="ep"></div></div>
  </div>
  <div class="row-btns" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">
-  <button class="btn" id="reset">밴픽 초기화</button>
+  <button class="btn" id="reset">밴픽 초기화</button><button class="btn" id="share">밴픽 링크 복사</button>
   <span id="rulenote" class="mute" style="align-self:center;font-size:14px"></span>
  </div>
 </section>
@@ -413,7 +414,7 @@ const RANK0=(()=>{try{return JSON.parse(localStorage.getItem('bpl-draft2')||'{}'
 const getJ=u=>fetch(u,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null);
 Promise.all([fetch('curated.json',{cache:'no-cache'}).then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),getJ('meta-'+RANK0+'.json').then(m=>m||getJ('meta.json')),fetch('items.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)]).then(([D,MT,IT])=>{
 const E=BanpikEngine.create(D,MT);
-const {CLS,B,BY,BYU,UP,tcase,FREE,DM,BS,BP,BPV,EXP,LIVE,VS,WT,clip,clamp,MODE,MKO,mname,TRK,MAPS,GEN,rankMeta,lg,sg,MD,pp,TG,tg,kX,kpair,EC,XN,compTerm,wa,teamWP,strength,score2,banScore2,score,banScore,MX,mx,SYNC,sync,syn,AFF,TR,SAFE,W,pw,usable,fav,hasAcc,pwTxt,order,banOn,ebOn,used,nextAct,shrink,metaV,remAfter,scoreH,banScoreH,AV,teamVal}=E;
+const {FREE_STALE,CLS,B,BY,BYU,UP,tcase,FREE,DM,BS,BP,BPV,EXP,LIVE,VS,WT,clip,clamp,MODE,MKO,mname,TRK,MAPS,GEN,rankMeta,lg,sg,MD,pp,TG,tg,kX,kpair,EC,XN,compTerm,wa,teamWP,strength,score2,banScore2,score,banScore,MX,mx,SYNC,sync,syn,AFF,TR,SAFE,W,pw,usable,fav,hasAcc,pwTxt,order,banOn,ebOn,used,nextAct,shrink,metaV,remAfter,scoreH,banScoreH,AV,teamVal}=E;
 window.__bpl={MD,B,BY,get S(){return S},sc:(b,s,m)=>score(b,s,m),bs:(b,t,m)=>banScore(b,t,m),render:()=>render()};
 
 const $=s=>document.querySelector(s);
@@ -446,7 +447,8 @@ const ICO={T:'<path d="M8 1l6 2v5c0 4-3 6-6 7-3-1-6-3-6-7V3z"/>',A:'<path d="M13
 const ico=c=>`<svg viewBox="0 0 16 16" fill="#fff" aria-hidden="true">${ICO[c]}</svg>`;
 const cp=c=>`<span class="cp" style="background:${CLS[c][1]}">${ico(c)}${CLS[c][0]}</span>`;
 const dot=c=>`<span class="tok" style="background:${CLS[c][1]};width:22px;height:22px;border-width:2px;padding:3px">${ico(c)}</span>`;
-const tok=b=>`<span class="tok" style="background:${CLS[b.c][1]}">${esc([...b.ko][0])}</span>`;
+const IMG={};if(IT)for(const[k,v]of Object.entries(IT))if(v&&v.img)IMG[k]=v.img;
+const tok=b=>{const u=IMG[UP(b.en)];return`<span class="tok" title="${esc(b.ko)}" style="background:${CLS[b.c][1]}">${esc([...b.ko][0])}${u?`<img src="${esc(u)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">`:''}</span>`};
 const MCOL={ko:'#d99a00',bb:'#1f5fe0',bo:'#12a564',he:'#f08a1c',hz:'#e83f2b',gg:'#8e44d6'};
 const LC=['#2ea0e6','#ffd21f','#12a564'];
 const LK=[[/탱커|근거리|매복/,'TA'],[/저격|장거리/,'M'],[/투척/,'R'],[/컨트롤|광역|확산|존 점령|시야/,'C'],[/서포터|서포트|수비/,'S'],[/중거리|라인전|라이너|견제|금고|폭딜/,'CD'],[/어쌔신|진입|암살|측면|압박|우회/,'A'],[/운반/,'CDS'],[/앵커|유연/,'CMDS']];
@@ -576,6 +578,15 @@ $('#rank').onchange=e=>{S.rank=e.target.value;fixAct();save();
 document.querySelectorAll('#order button').forEach(b=>b.onclick=()=>{S.first=b.dataset.v==='1';if(S.act&&!S.act[0].endsWith('b'))S.act=nextAct();render()});
 $('#own').onclick=()=>{S.own=!S.own;render()};
 document.querySelectorAll('#mepick button').forEach(b=>b.onclick=()=>{S.me=+b.dataset.v;render()});
+// 지금 밴픽 상태를 링크로: 친구가 열면 같은 맵·랭크·밴·픽이 그대로 보임
+$('#share').onclick=async()=>{const st={m:MAPS[S.map].n,r:S.rank,f:S.first?1:0,ub:S.ub,eb:S.eb,up:S.up,ep:S.ep};
+ const url=location.origin+location.pathname+'#draft?d='+encodeURIComponent(btoa(unescape(encodeURIComponent(JSON.stringify(st)))));
+ try{await navigator.clipboard.writeText(url);$('#share').textContent='복사했어!'}catch(e){prompt('이 링크를 복사해',url)}setTimeout(()=>$('#share').textContent='밴픽 링크 복사',1800)};
+(()=>{const m=location.hash.match(/[?&]d=([^&]+)/);if(!m)return;try{const st=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));
+ const mi=MAPS.findIndex(x=>x.n===st.m);if(mi>=0)S.map=mi;const ok=a=>(a||[]).slice(0,3).map(n=>n&&BY[n]?n:null);
+ Object.assign(S,{first:!!st.f,ub:ok(st.ub),eb:ok(st.eb),up:ok(st.up),ep:ok(st.ep)});
+ if(st.r&&st.r!==S.rank){S.rank=st.r;save();history.replaceState(null,'',location.pathname+'#draft');location.reload();return}
+ history.replaceState(null,'',location.pathname+'#draft');S.act=nextAct();save()}catch(e){}})();
 $('#reset').onclick=()=>{const m=S.map,r=S.rank,f=S.first,o=S.own,me=S.me;S=def();Object.assign(S,{map:m,rank:r,first:f,own:o,me});E.bind(S);S.act=nextAct();render()};
 $('#q').oninput=render;
 // ===== 상황별 세팅 추천 =====
@@ -634,7 +645,14 @@ function closePick(){$('#pk').hidden=true;document.body.style.overflow=''}
 $('#pkq').oninput=pkGrid;$('#pkx').onclick=closePick;$('#pk').onclick=e=>{if(e.target.id==='pk')closePick()};
 $('#pkq').onkeydown=e=>{if(e.key==='Enter'){const f=$('#pkg .bb:not([disabled])');if(f){place(f.dataset.n);closePick()}}};
 document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePick();$('#bd').hidden=true;$('#mp').hidden=true;document.body.style.overflow=''}});
-function mapBtn(){const M=MAPS[S.map];$('#mapthumb').innerHTML=M.img?`<img src="${esc(M.img)}" alt="" loading="lazy">`:'<span class="ph"></span>';$('#mapname').textContent=`${MODE[M.m]} · ${MKO[M.n]||M.n}`}
+function mapHero(){const M=MAPS[S.map],el=$('#maphero');if(!el)return;
+ const top=MD.on?B.map(b=>[b,MD.S[S.map][b.en].m]).sort((x,y)=>y[1]-x[1]).slice(0,5):(M.top||[]).map(([n])=>[BY[n],0]).filter(x=>x[0]);
+ el.innerHTML=`<div class="maphero">${M.img?`<img src="${esc(M.img)}" alt="${esc(MKO[M.n]||M.n)} 맵" loading="lazy" onerror="this.remove()">`:''}<div style="flex:1"><small class="mute">${esc(MODE[M.m])}</small><br><b>${esc(MKO[M.n]||M.n)}</b> <small class="mute">${esc(M.n)}</small>${top.length?`<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center"><small class="mute">이 맵 강자</small>${top.map(([b])=>tok(b)).join('')}</div>`:''}</div></div>`;
+ const sb=$('#seasonbar');if(sb){const se=MT&&MT.season;let t='';
+  if(se&&se.season){t=`새 시즌 ${se.season.slice(5).replace('-','/')}~ · 새 판 ${(se.newBattles||0).toLocaleString()}개${se.oldWeight>0?` + 지난 시즌 판 ${Math.round(se.oldWeight*100)}% 섞음 (새 판이 쌓이면 자동으로 줄어)`:'만 사용'}`}
+  if(FREE_STALE)t+=`${t?' · ':''}이번 시즌 무료 맥스 6명은 확인 중이라 파워 11 브롤러만 추천해`;
+  sb.innerHTML=t?`<div class="seasonbar">${esc(t)}</div>`:''}}
+function mapBtn(){mapHero();const M=MAPS[S.map];$('#mapthumb').innerHTML=M.img?`<img src="${esc(M.img)}" alt="" loading="lazy">`:'<span class="ph"></span>';$('#mapname').textContent=`${MODE[M.m]} · ${MKO[M.n]||M.n}`}
 $('#mapbtn').onclick=()=>{const ord=['gg','bb','ko','hz','he','bo'];$('#mpg').innerHTML=ord.map(md=>{const l=MAPS.map((m,i)=>[m,i]).filter(([m])=>m.m===md);return l.length?`<div class="mpm">${MODE[md]}</div><div class="mpg">${l.map(([m,i])=>`<button class="mpc" data-m="${i}" aria-pressed="${i===S.map}">${m.img?`<img src="${esc(m.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}${esc(MKO[m.n]||m.n)}</button>`).join('')}</div>`:''}).join('');$('#mp').hidden=false};
 $('#mpx').onclick=()=>{$('#mp').hidden=true};$('#mp').onclick=e=>{if(e.target.id==='mp')$('#mp').hidden=true};
 function sbar(){const on=location.hash.slice(1)==='draft'||!location.hash;const el=$('#sbar');el.hidden=!on||!S.act;document.body.classList.toggle('hasbar',!el.hidden);if(el.hidden)return;
@@ -814,5 +832,73 @@ addEventListener('hashchange',()=>{route();sbar()});
 route();
 }).catch(e=>{console.error(e);document.querySelector('main').insertAdjacentHTML('afterbegin','<p class="card" style="margin-top:16px"><b>데이터를 불러오지 못했어.</b> 새로고침해 줘.</p>')});
 </script>
+<style id="theme2">
+/* ===== 깔끔한 다크 테마 (얇은 테두리·부드러운 그림자·실제 이미지 위주) ===== */
+:root,:root[data-theme]{color-scheme:dark;--bg:#0a0f1e;--card:#121a2e;--sunk:#0d1426;--ink:#e9eefb;--mute:#8f9bbd;--edge:#1f2a45;--line:#222d4a;--blue:#3466f0;--deep:#1c3a99;--yel:#ffc93c;--red:#f0475b;--good:#22c27a}
+body{background:radial-gradient(1200px 600px at 50% -200px,#16234a 0,transparent 70%),var(--bg);font-size:15px}
+h1,h2,h3{font-family:"Noto Sans KR",system-ui,sans-serif;font-weight:900;letter-spacing:-.02em}
+.ttl{font-size:20px}
+.card,.bi,.mine,.mbox,.weak,.tl,.lk,.meter,.mgsvg,.tchips{border:1px solid var(--line)!important;box-shadow:0 10px 30px rgba(0,0,0,.25)!important;border-radius:16px}
+.card{background:linear-gradient(180deg,#141d33,#111829)}
+.btn,.inp,.seg,.mapbtn,.mpc,.pkrec button,.rk{border:1px solid var(--line)!important;box-shadow:none!important}
+.btn{background:#18213a;border-radius:10px}.btn:hover{border-color:#34446e!important}
+.btn.y,.seg button[aria-pressed=true],.seg button.on{background:var(--yel)!important;color:#141414!important}
+.inp{background:#0e1529;border-radius:10px}
+select.inp{appearance:none;background-image:linear-gradient(45deg,transparent 50%,#8f9bbd 50%),linear-gradient(135deg,#8f9bbd 50%,transparent 50%);background-position:calc(100% - 18px) 50%,calc(100% - 12px) 50%;background-size:6px 6px;background-repeat:no-repeat}
+/* 헤더: 얇고 위에 붙어 있게 */
+header{position:sticky;top:0;z-index:35;background:rgba(10,15,30,.86)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line)!important}
+.hd{padding-top:10px!important;gap:6px 16px!important}
+.logo svg{width:34px;height:34px;filter:none!important}
+header h1{font-size:24px!important;color:#fff!important;-webkit-text-stroke:0!important;text-shadow:none!important;letter-spacing:-.03em}
+header h1 small{font-size:.6em;color:var(--yel)!important;opacity:1!important;margin-left:4px}
+header p{font-size:12px!important;font-weight:500!important;color:var(--mute);margin-top:0!important}
+.pill{background:#151e36!important;border:1px solid var(--line);font-weight:500!important;font-size:12px!important;color:#c6cfe8}
+nav{margin-top:8px!important;padding-bottom:8px!important;gap:2px!important}
+nav a{min-height:38px!important;border:0!important;background:transparent!important;color:#a7b2d3!important;font-weight:700!important;border-radius:10px!important;padding:0 14px!important;box-shadow:none!important}
+nav a:hover{background:#151e36!important;color:#fff!important}
+nav a[aria-current=page]{background:rgba(255,201,60,.14)!important;color:var(--yel)!important}
+@media(max-width:700px){header p,.pills .pill+.pill{display:none}.hd{padding-top:8px!important}}
+/* 팀 패널 */
+.team{border:1px solid rgba(255,255,255,.08)!important;box-shadow:0 12px 30px rgba(0,0,0,.3)!important;background-image:none!important;border-radius:18px}
+.team.u{background:linear-gradient(160deg,#1f4fd1 0,#16307e 100%)!important}
+.team.e{background:linear-gradient(160deg,#d93a4c 0,#7f1f2f 100%)!important}
+.team h3{-webkit-text-stroke:0!important;font-size:20px}
+.slot{border:1px dashed rgba(255,255,255,.28)!important;background:rgba(5,10,25,.22)!important;border-radius:14px!important;font-weight:700;transition:background .15s}
+.slot:hover{background:rgba(5,10,25,.38)!important}
+.slot.f{border:1px solid rgba(255,255,255,.25)!important;background:rgba(5,10,25,.35)!important}
+.slot.act{border:2px solid var(--yel)!important;box-shadow:0 0 0 3px rgba(255,201,60,.25)!important}
+.slot.f .tok{width:54px;height:54px;border-radius:14px}
+.slot.ban.f .tok{width:40px;height:40px}
+/* 브롤러 아이콘: 실제 초상화, 못 불러오면 이름 첫 글자 */
+.tok{position:relative;overflow:hidden;border:0!important;border-radius:10px!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.15)}
+.tok img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#1b2440}
+/* 추천 목록 */
+.ri{border:1px solid var(--line)!important;box-shadow:none!important;background:#111a30!important;border-radius:14px!important;transition:border-color .15s,transform .1s}
+.ri:hover{border-color:#3a4c7c!important}.ri:active{transform:scale(.99)}
+.ri:first-child{border-color:rgba(255,201,60,.55)!important;background:linear-gradient(90deg,rgba(255,201,60,.1),#111a30 60%)!important}
+.ri .tok{width:46px;height:46px;border-radius:12px}
+.rk{background:#1a2440!important;color:#fff!important;border-radius:10px!important}
+.ri:first-child .rk{background:var(--yel)!important;color:#141414!important}
+.chip{border:0!important;border-radius:8px!important;font-weight:600}
+.bb{border:1px solid var(--line)!important;box-shadow:none!important;background:#111a30!important;border-radius:12px!important}
+.bb:hover{border-color:#3a4c7c!important}
+.bb .tok{width:34px;height:34px}
+.bi.best{background:linear-gradient(180deg,rgba(255,201,60,.16),rgba(255,201,60,.06))!important;color:var(--ink)!important;border-color:rgba(255,201,60,.4)!important}
+.mapbtn img,.mapbtn .ph{width:56px;height:56px;border-radius:10px}
+.mpc img{background:#0e1529}
+.mpc[aria-pressed=true]{background:rgba(255,201,60,.16)!important;color:var(--ink)!important;border-color:var(--yel)!important}
+.mbox{background:#0f1628!important}
+.sbar{background:rgba(10,15,30,.92)!important;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-top:1px solid var(--line)!important}
+.sbar button{border:1px solid rgba(255,201,60,.5)!important;background:rgba(255,201,60,.14)!important;color:#fff!important}
+.sbar .tok{width:30px;height:30px}
+.setb{border:1px solid var(--line)!important;background:#1a2440!important;color:#fff!important}
+/* 맵 대표 이미지 띠 */
+.maphero{display:flex;gap:14px;align-items:center;margin-top:10px;padding:10px;border-radius:14px;background:#0e1529;border:1px solid var(--line)}
+.maphero img{width:84px;height:112px;object-fit:cover;border-radius:10px;flex:none;background:#1b2440}
+.maphero b{font-size:18px}
+.mapbtn #mapthumb{display:none}
+@media(max-width:700px){.maphero{padding:8px;gap:10px}.maphero img{width:58px;height:78px}.maphero .tok{width:28px;height:28px}.maphero b{font-size:16px}}
+.seasonbar{margin:10px 0 0;padding:8px 12px;border-radius:12px;background:rgba(52,102,240,.14);border:1px solid rgba(52,102,240,.35);font-size:13px}
+</style>
 </body>
 </html>

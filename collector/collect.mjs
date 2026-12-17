@@ -202,6 +202,17 @@ let STATS_FROM = '';
 async function loadStatsFrom() {
   try { const c = JSON.parse(await readFile('docs/curated.json', 'utf8')); STATS_FROM = /^\d{4}-\d{2}-\d{2}$/.test(c.season?.statsFrom || '') ? c.season.statsFrom : ''; } catch { STATS_FROM = ''; }
 }
+// 경쟁전 시즌은 매달 셋째 목요일에 바뀜 → 오늘 기준 현재 시즌 시작일을 자동으로 계산
+function seasonStart(now = new Date()) {
+  const third = (y, m) => { const d = new Date(Date.UTC(y, m, 1)); const off = (4 - d.getUTCDay() + 7) % 7; return new Date(Date.UTC(y, m, 1 + off + 14)); };
+  let y = now.getUTCFullYear(), m = now.getUTCMonth(), t = third(y, m);
+  if (t > now) { m--; if (m < 0) { m = 11; y--; } t = third(y, m); }
+  return day(t);
+}
+const SEASON = process.env.SEASON_START || seasonStart();
+// 새 시즌 판이 이만큼 쌓이면 지난 시즌 판은 완전히 뺌. 그 전엔 새 시즌 판이 적을수록 지난 시즌 판을 더 섞음(최대 70% 무게)
+const SEASON_FULL = +(process.env.SEASON_FULL || 60000);
+let SEASON_INFO = null;
 async function aggDir(sub) {
   const dir = path.join(STORE, sub);
   const files = existsSync(dir) ? (await readdir(dir)).filter(f => f.endsWith('.json')).sort() : [];
@@ -209,8 +220,14 @@ async function aggDir(sub) {
   const recentCut = day(new Date(Date.now() - 4 * 864e5));
   const use = files.filter(f => f.slice(0, 10) >= cutoff);
   const agg = { battles: 0, maps: {}, all: {}, vs: {}, wt: {}, ec: {} }, recent = {};
-  for (const f of use) {
-    const d = await readJSON(path.join(dir, f), null); if (!d) continue;
+  const data = [];
+  for (const f of use) { const d = await readJSON(path.join(dir, f), null); if (d) data.push([f, d]); }
+  const nNew = data.filter(([f]) => f.slice(0, 10) >= SEASON).reduce((a, [, d]) => a + d.battles, 0);
+  const wOld = Math.max(0, 1 - nNew / SEASON_FULL) * 0.7;
+  const info = { season: SEASON, newBattles: nNew, oldWeight: +wOld.toFixed(3) };
+  for (const [f, d0] of data) {
+    const k = f.slice(0, 10) >= SEASON ? 1 : wOld; if (!k) continue;
+    const d = k === 1 ? d0 : scaleDay(d0, k);
     agg.battles += d.battles;
     for (const [mk, m] of Object.entries(d.maps)) {
       const c = agg.maps[mk] || (agg.maps[mk] = { n: 0, b: {} }); c.n += m.n;
@@ -219,7 +236,12 @@ async function aggDir(sub) {
     }
     for (const k of ['all', 'vs', 'wt', 'ec']) for (const [n, [g, w]] of Object.entries(d[k] || {})) { const v = agg[k][n] || (agg[k][n] = [0, 0]); v[0] += g; v[1] += w; }
   }
-  return { agg, recent, use };
+  return { agg, recent, use: use.filter(f => f.slice(0, 10) >= SEASON || wOld > 0), info };
+}
+function scaleDay(d, k) {
+  const sc = o => { const r = {}; for (const [n, [g, w]] of Object.entries(o || {})) { const G = Math.round(g * k); if (G) r[n] = [G, Math.round(w * k)]; } return r; };
+  const maps = {}; for (const [mk, m] of Object.entries(d.maps || {})) maps[mk] = { n: Math.round(m.n * k), b: sc(m.b) };
+  return { battles: Math.round(d.battles * k), maps, all: sc(d.all), vs: sc(d.vs), wt: sc(d.wt), ec: sc(d.ec) };
 }
 
 // 전설 이상 판을 한 번 더(×TOP_EXTRA) 더해서 고랭크 판에 1.5배 무게. 판 수는 정수로 반올림
@@ -275,7 +297,7 @@ async function build() {
       const items = {};
       for (const b of (await r.json()).list || []) {
         const pick = a => (a || []).map(x => [x.id, x.name, String(x.description || '').replace(/\s+/g, ' ').trim()]);
-        items[String(b.name).toUpperCase()] = { g: pick(b.gadgets), s: pick(b.starPowers) };
+        items[String(b.name).toUpperCase()] = { g: pick(b.gadgets), s: pick(b.starPowers), img: b.imageUrl2 || b.imageUrl || null, id: b.id };
       }
       await writeFile(path.join(path.dirname(OUT), 'items.json'), JSON.stringify(items));
       console.log('가젯·스타파워 목록:', Object.keys(items).length + '명');
@@ -303,6 +325,7 @@ async function build() {
     basis, hiBattles: hiSet.agg.battles, hiMin: HI_MIN, allBattles: allSet.agg.battles,
     playersLastRun: runs.at(-1)?.players || 0,
     ...extra,
+    season: hiSet.info,
     trend,
     maps: Object.entries(agg.maps).map(([mk, m]) => { const [mode, map] = mk.split('|'); return { map, mode, img: img[mode + '|' + map] || img[map] || null, battles: m.n, recent: recent[mk] || 0, b: Object.entries(m.b).map(([n, [g, w]]) => [n, g, w]) }; }),
     all: Object.entries(agg.all).map(([n, [g, w]]) => [n, g, w]),

@@ -14,7 +14,9 @@ const pairs=s=>Object.fromEntries(s.split('|').map(x=>{const i=x.lastIndexOf(' '
 const DM=pairs(D.dm),BS=pairs(D.bs),BPL=D.bp;
 const BPV={S:6,A:5,B:4,C:3,D:2,E:1,F:0},BP={};for(const k in BPL)BPL[k].split(',').forEach(n=>BP[n]=k);
 const EXP={};D.experts.forEach(([v,names,src])=>names.split(',').forEach(n=>{(EXP[n]=EXP[n]||[]).push([v,src])}));
-const FREE=new Set(D.season.freeMax||[]);
+// 새 경쟁전 시즌이 시작됐는데 정리 데이터(무료 맥스 명단)가 지난 시즌 것이면 쓰지 않음 → 못 쓰는 브롤러를 추천하지 않게
+const FREE_STALE=!!(MT&&MT.season&&MT.season.season&&D.season.rankedStart&&MT.season.season>D.season.rankedStart);
+const FREE=new Set(FREE_STALE?[]:(D.season.freeMax||[]));
 const clip=(x,a)=>Math.max(-a,Math.min(a,x));
 // ===== 실시간 통계(meta.json) 덮어쓰기 =====
 const LIVE=!!(MT&&MT.battles>=1500&&(MT.basis==='mythic'||!MT.basis));
@@ -220,6 +222,9 @@ function score2(b,side,isMe){PEN=0;
   if(risk.length)R.push([`${lbl} ${risk.slice(0,2).map(x=>x[0].ko).join('·')}에게 카운터 위험`,'r']);
   P.push(['S',-z.pen,!risk.length&&nc<=1?`${nc?'쓸 만한 카운터 1명뿐이라':'쓸 만한 카운터가 없어서'} ${blind?'선픽해도':'지금 꺼내도'} 안전`:'']);
   if(rem>=2&&(nc>=4||b.c==='A'))R.unshift(['후픽용','r']);}
+ // 4-2) 뺏기 픽: 상대가 아직 고를 차례가 남았고, 이 브롤러를 상대가 가져가면 우리 팀(이미 고른 픽)을 크게 잡는 경우 → 우리가 먼저 가져가는 가치
+ if(rem>0&&mine.length){let dn=0;const hit=[];for(const m of mine){const t=threat(m,b);if(t>.06){dn+=t;hit.push(m.ko)}}
+  if(dn>0){const v=Math.min(.12,dn*.35);s+=v;P.push(['D',v,`${hit.slice(0,2).join('·')}의 카운터라 상대가 가져가기 전에 뺏는 픽`]);if(v>=.04)R.push(['뺏기 픽','g'])}}
  // 5) 조합 기본기(데이터가 다 못 잡는 부분만 약하게)
  const cs=mine.map(x=>x.c);
  if(mine.length&&!cs.some(c=>c==='T'||c==='A')&&['bb','hz','gg','he'].includes(M.m)&&(b.c==='T'||b.c==='A')){s+=.04;R.push(['팀에 앞라인이 없음','g'])}
@@ -379,7 +384,7 @@ function teamVal(side){
  let v=0;for(const b of me){v+=shrink(b);const t=M.top.find(x=>x[0]===b.en);if(t)v+=(t[1]-50)*.8;v+=(AFF[M.m][b.c]||0)*.6;for(const tr of M.tr)v+=(TR[tr][b.c]||0)*.4;for(const o of op)v+=mx(b,o)*.9}
  const cs=new Set(me.map(b=>b.c));v-=(me.length-cs.size)*.8;return{v,me};
 }
-return{bind,recList,countersOf,stab,oppPool,threat,confOf,CLS,B,BY,BYU,UP,tcase,FREE,DM,BS,BP,BPV,EXP,LIVE,VS,WT,clip,clamp,MODE,MKO,mname,TRK,MAPS,GEN,rankMeta,lg,sg,MD,pp,TG,tg,kX,kpair,EC,XN,compTerm,wa,teamWP,strength,score2,banScore2,score,banScore,MX,mx,SYNC,sync,syn,AFF,TR,SAFE,W,pw,usable,fav,hasAcc,pwTxt,order,banOn,ebOn,used,nextAct,shrink,metaV,remAfter,scoreH,banScoreH,AV,teamVal,get S(){return S},get ACC(){return ACC}};
+return{FREE_STALE,bind,recList,countersOf,stab,oppPool,threat,confOf,CLS,B,BY,BYU,UP,tcase,FREE,DM,BS,BP,BPV,EXP,LIVE,VS,WT,clip,clamp,MODE,MKO,mname,TRK,MAPS,GEN,rankMeta,lg,sg,MD,pp,TG,tg,kX,kpair,EC,XN,compTerm,wa,teamWP,strength,score2,banScore2,score,banScore,MX,mx,SYNC,sync,syn,AFF,TR,SAFE,W,pw,usable,fav,hasAcc,pwTxt,order,banOn,ebOn,used,nextAct,shrink,metaV,remAfter,scoreH,banScoreH,AV,teamVal,get S(){return S},get ACC(){return ACC}};
 }
 const api={create};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.BanpikEngine=api;
