@@ -94,12 +94,14 @@ if(LIVE){
   B.forEach(b=>{const q0=p0(b),mv=A[UP(b.en)]||[0,0],pm=(mv[1]+250*q0)/(mv[0]+250),v=bw[b.en]||[0,0],pp=(v[1]+90*pm)/(v[0]+90);
    // 표본이 적으면 불확실한 만큼 깎음(보수적 추정): 증명된 픽을 우대
    const ga=(MT.all.find(x=>x[0]===UP(b.en))||[0,0])[1],ne=v[0]+.25*mv[0]+.05*ga+40,sd=Math.sqrt(pp*(1-pp)/ne),pl=Math.max(.3,pp-sd);
-   o[b.en]={s:lg(pl),m:lg(pp),pp,pm,g:v[0],pop:avg?Math.log((v[0]+5)/(avg+5)):0}});return o});
+   o[b.en]={s:lg(pl),m:lg(pp),pp,pm,g:v[0],ne:ne-40,pop:avg?Math.log((v[0]+5)/(avg+5)):0}});return o});
  const cache={};
  // 데이터가 없거나 적으면 역할 상성표(전문가 상식)를 사전값으로 씀 → 판 수 적은 브롤러가 '카운터 없음'으로 과대평가되지 않게
  MD.c=(b,o)=>{const k=b.en+'>'+o.en;if(k in cache)return cache[k];const v=VS[UP(b.en)+'|'+UP(o.en)]||[0,0],e=lg(p0(b))-lg(p0(o)),pr=e+((MX[b.c]||{})[o.c]||0)*.03;return cache[k]=lg((v[1]+70*sg(pr))/(v[0]+70))-e};
  // 양쪽 기록을 합쳐 대칭으로: 같은 판이 b 기준·o 기준으로 두 번 다른 값으로 들어가지 않게
- MD.cs=(b,o)=>{const k=b.en+'~'+o.en;if(k in cache)return cache[k];const v=(MD.c(b,o)-MD.c(o,b))/2;cache[o.en+'~'+b.en]=-v;return cache[k]=v};
+ // 숫자 배열 캐시(저사양 PC에서 문자열 키 만드는 비용을 줄임)
+ B.forEach((b,i)=>b.i=i);const NB=B.length,CSM=new Float64Array(NB*NB).fill(NaN);
+ MD.cs=(b,o)=>{const k=b.i*NB+o.i,c=CSM[k];if(c===c)return c;const v=(MD.c(b,o)-MD.c(o,b))/2;CSM[o.i*NB+b.i]=-v;return CSM[k]=v};
  MD.n=(b,o)=>(VS[UP(b.en)+'|'+UP(o.en)]||[0])[0]; // 상성 표본 판 수
  // 블라인드 맵 가치: '좋은 상성일 때만 꺼내서 생긴 승률'을 뺌. 이 맵의 평균 상대 분포(w_M)를 만났다고 가정한 승률로 다시 계산
  // V_blind = V + Σ_o w_M(o)·Ĉ(b,o) − Σ_o f_b(o)·Ĉ(b,o)  (f_b = b가 실제로 만난 상대 비율)
@@ -147,47 +149,80 @@ function teamWP(ours,theirs,mi,adj=0){let t=-adj;const st=MD.S[mi];
  return sg(t*.7)} // 0.7: 통계 합산이 실제보다 확신이 커지는 걸 줄이는 보정
 function strength(b,mi){const st=MD.S[mi][b.en];return st.s+clamp(st.pop,-2,2)*.09+clamp((45-(b.mr||45))/45,-1,1)*.12} // 실전 승률 + 고수들 픽 빈도(얼마나 믿고 고르나) + 전문가 종합 티어
 let PEN=0;
+// 선픽 안정성 계수 (검증 목표에 맞춰 조정: tools/check.mjs)
+const LAM1=.6,LAM2=.08,THR=.16,ASN=.08; // THR: 4%p ≈ 로짓 0.16
+const STRB=(b,mi,blind)=>strength(b,mi)+(blind?MD.vb(b,mi)-MD.S[mi][b.en].s:0);
+// 이 맵에서 상대가 꺼낼 만한 브롤러: [브롤러, 맵 가치, 12번째로 센 브롤러 값]
+let OPK='',OPV=null;
+function oppPool(mi,U,blind){const key=mi+'|'+blind+'|'+[...U].join(',');if(key===OPK)return OPV;OPK=key;const arr=B.filter(o=>!U.has(o.en)).map(o=>[o,STRB(o,mi,blind)]).sort((x,y)=>y[1]-x[1]),v12=(arr[Math.min(11,arr.length-1)]||[0,0])[1];
+ return OPV=arr.map(([o,v])=>[o,v,v12])}
+// 나를 잡는 정도: 대칭 상성 + 역할 상식(탱커 잡기·원거리 파고들기 등)
+const threat=(b,o)=>-(MD.cs(b,o)+kpair(b,o)-kpair(o,b));
+// 선픽 안정성 S_first: 남은 상대 픽 r개가 나를 가장 잘 잡는 픽이라고 보고 위험을 더함 + 쓸 만한 카운터 수
+// 상대가 실제로 꺼낼 확률 v(o)는 '그 맵 가치 + 나를 잡는 이득'으로 계산: 맵에선 평범해도 나를 크게 잡으면 꺼냄
+function stab(b,mi,rem,U,blind){const pool=oppPool(mi,U,blind).filter(([o])=>o!==b);
+ const t=pool.map(([o,v,v12])=>{const k=threat(b,o);return[o,sg((v+.5*Math.max(0,k)-v12)/.05),k]});
+ const worst=t.filter(x=>x[2]>0).sort((x,y)=>y[1]*y[2]-x[1]*x[2]).slice(0,rem);
+ const ctr=t.filter(x=>x[1]>=.5&&x[2]>THR).sort((x,y)=>y[2]-x[2]);
+ const nc=ctr.length;
+ let pen=LAM1*worst.reduce((a,x)=>a+x[1]*x[2],0)+LAM2*Math.log(1+nc)*(rem/3);
+ if(b.c==='A')pen+=ASN*rem; // 어쌔신은 정보 없이 꺼내면 손해라는 전문가 공통 의견(사전값)
+ return{pen,nc,ctr,worst}}
+function countersOf(b,mi){return stab(b,mi,3,new Set(),true).ctr.map(x=>x[0])}
+// 신뢰도: 그 맵 유효 표본 n_eff = 맵 판수 + 0.25×모드 판수 + 0.05×전체 판수
+const confOf=st=>st.ne>=300?['높음','g']:st.ne>=100?['보통','']:['낮음(참고만)','r'];
+const pct=p=>(p*100).toFixed(1)+'%';
 function score2(b,side,isMe){PEN=0;
- const mi=S.map,M=MAPS[mi],st=MD.S[mi][b.en],R=[];
+ const mi=S.map,M=MAPS[mi],st=MD.S[mi][b.en],R=[],P=[];
  const mine=(side==='u'?S.up:S.ep).filter(Boolean).map(n=>BY[n]);
  const opp=(side==='u'?S.ep:S.up).filter(Boolean).map(n=>BY[n]);
- let s=strength(b,mi);
- if(st.g>=30){const d=st.pp-.5;if(d>=.02)R.push([`이 맵 신화+ 승률 ${(st.pp*100).toFixed(1)}% (${st.g}판)`,'g']);else if(d<=-.02)R.push([`이 맵 신화+ 승률 ${(st.pp*100).toFixed(1)}%로 약함`,'r'])}
- else if(st.pm-.5>=.02)R.push([`${MODE[M.m]} 승률 ${(st.pm*100).toFixed(1)}%`,'g']);
+ const U=used(),rem=remAfter(side),blind=!mine.length&&!opp.length; // 아무도 안 고른 첫 픽 = 블라인드
+ // 1) 맵 가치 V (첫 픽은 블라인드 승률)
+ let s=STRB(b,mi,blind);
+ const vTxt=st.g>=30?`이 맵 신화+ ${blind&&Math.abs(st.vd||0)>=.01?'블라인드 ':''}승률 ${pct(blind?sg(lg(st.pp)+(st.vd||0)):st.pp)} (${st.g.toLocaleString()}판)`:`${MODE[M.m]} 승률 ${pct(st.pm)} (이 맵 표본 적음)`;
+ P.push(['V',s-STRB(B[0],mi,false)*0,vTxt]);
+ if(st.g>=30){const d=st.pp-.5;if(d<=-.02)R.push([`이 맵 승률 ${pct(st.pp)}로 약함`,'r'])}
  if(st.pop>=1)R.push(['고수들이 이 맵에서 자주 고름','g']);
- // 이미 나온 상대와의 상성 (막픽일수록 크게)
+ // 2) 이미 나온 상대와의 상성 (막픽 1.3배) + 상대 조합 효과
  const last=opp.length===3?1.3:1,good=[],bad=[];
- // 상대 조합(탱커 몇 명, 어쌔신 몇 명…)에 대한 유불리
- const ct=[];s+=compTerm(b,opp,ct)*last;
- for(const[X,k,e]of ct){if(e>=.06)R.push([`상대 ${XN[X]} ${k}명 상대로 강함 ${pp(e)}`,'g']);else if(e<=-.06)R.push([`상대 ${XN[X]} ${k}명에게 약함 ${pp(e)}`,'r'])}
- for(const o of opp){const c=MD.cs(b,o);s+=c*last;if(c>=.06)good.push([o.ko,c]);if(c<=-.06)bad.push([o.ko,c])}
- if(good.length)R.push([good.sort((x,y)=>y[1]-x[1]).slice(0,2).map(x=>`${x[0]} 상대 ${pp(x[1])}`).join(', '),'g']);
- if(bad.length)R.push([bad.sort((x,y)=>x[1]-y[1]).slice(0,2).map(x=>`${x[0]} 상대 ${pp(x[1])}`).join(', '),'r']);
- // 우리 팀과의 시너지
- for(const m of mine){const y=MD.y(b,m);s+=y;if(y>=.06)R.push([`${m.ko}${wa(m.ko)} 같이 하면 ${pp(y)}`,'g']);else if(y<=-.08)R.push([`${m.ko}${wa(m.ko)} 궁합 나쁨 ${pp(y)}`,'r'])}
- // 아직 남은 상대 픽이 나를 카운터할 위험: 상대가 고를 만한 센 브롤러 중 나를 가장 잘 잡는 것들을 상대가 고른다고 가정
- const rem=remAfter(side);
- if(rem>0){
-  const U=used(),pool=B.filter(o=>o!==b&&!U.has(o.en)).map(o=>[o,strength(o,mi)]).sort((x,y)=>y[1]-x[1]).slice(0,22);
-  const th=pool.map(([o])=>[o,-(MD.cs(b,o)+kpair(b,o)-kpair(o,b))]).filter(x=>x[1]>0).sort((x,y)=>y[1]-x[1]).slice(0,rem);
-  let pen=th.reduce((a,x)=>a+x[1],0)*.6;PEN=pen;
-  if(b.c==='A')pen+=.04*rem; // 어쌔신은 정보가 없을 때 꺼내면 손해라는 전문가 공통 의견
-  s-=pen;
-  const lbl=opp.length+mine.length===0?'선픽':'먼저 고르면';
-  if(th[0]&&th[0][1]>=.1)R.push([`${lbl} ${th.slice(0,2).map(x=>x[0].ko).join('·')}에게 카운터 위험`,'r']);
-  else if(pen<=.02*rem)R.push([`${lbl==='선픽'?'선픽':'지금'} 꺼내도 카운터 걱정 적음`,'g']);
- }
- // 조합 기본기(데이터가 다 못 잡는 부분만 약하게)
+ const ct=[];let k=compTerm(b,opp,ct)*last;
+ for(const[X,n,e]of ct){if(e>=.06)R.push([`상대 ${XN[X]} ${n}명 상대로 강함 ${pp(e)}`,'g']);else if(e<=-.06)R.push([`상대 ${XN[X]} ${n}명에게 약함 ${pp(e)}`,'r'])}
+ for(const o of opp){const c=MD.cs(b,o),n=MD.n(b,o);k+=c*last;if(n<40)continue;const est=n<100?' (추정)':'';if(c>=.06)good.push([o.ko,c,est]);if(c<=-.06)bad.push([o.ko,c,est])}
+ good.sort((x,y)=>y[1]-x[1]);bad.sort((x,y)=>x[1]-y[1]);
+ if(bad.length)R.push([bad.slice(0,2).map(x=>`${x[0]} 상대 ${pp(x[1])}${x[2]}`).join(', '),'r']);
+ s+=k;if(opp.length)P.push(['K',k,good.length?`${good.slice(0,2).map(x=>x[0]).join('·')} 상대로 ${pp(good.slice(0,2).reduce((a,x)=>a+x[1],0))}${good[0][2]}${last>1?' · 막픽 카운터':''}`:k>=.06?`상대 조합 상대로 ${pp(k)}`:'']);
+ // 3) 우리 팀과의 시너지
+ let y=0;const gy=[];for(const m of mine){const v=MD.y(b,m);y+=v;if(v>=.06)gy.push([m.ko,v]);else if(v<=-.08)R.push([`${m.ko}${wa(m.ko)} 궁합 나쁨 ${pp(v)}`,'r'])}
+ s+=y;if(mine.length)P.push(['Y',y,gy.length?`${gy[0][0]}${wa(gy[0][0])} 시너지 ${pp(gy[0][1])}`:'']);
+ // 4) 선픽 안정성: 남은 상대 픽이 나를 카운터할 위험
+ let nc=0;
+ if(rem>0){const z=stab(b,mi,rem,U,blind);nc=z.nc;PEN=z.pen;s-=z.pen;
+  const lbl=blind?'선픽':'먼저 고르면';
+  if(z.worst[0]&&z.worst[0][2]>=.1)R.push([`${lbl} ${z.worst.slice(0,2).map(x=>x[0].ko).join('·')}에게 카운터 위험`,'r']);
+  P.push(['S',-z.pen,z.pen<=.03*rem?`쓸 만한 카운터 ${nc}명뿐이라 ${blind?'선픽':'지금 꺼내도'} 안전`:'']);
+  if(rem>=2&&(nc>=4||b.c==='A'))R.unshift(['후픽용','r']);}
+ // 5) 조합 기본기(데이터가 다 못 잡는 부분만 약하게)
  const cs=mine.map(x=>x.c);
  if(mine.length&&!cs.some(c=>c==='T'||c==='A')&&['bb','hz','gg','he'].includes(M.m)&&(b.c==='T'||b.c==='A')){s+=.04;R.push(['팀에 앞라인이 없음','g'])}
  if(mine.length&&!cs.some(c=>'MCD'.includes(c))&&'MCD'.includes(b.c)){s+=.04;R.push(['팀에 원거리가 없음','g'])}
  const dup=cs.filter(c=>c===b.c).length,dupOk=b.c==='M'&&(M.m==='ko'||M.m==='bo')&&dup===1;if(dup&&!dupOk){s-=.04*dup;R.push([CLS[b.c][0]+' 겹침','r'])}
  if(S.rank==='low'){s+=b.e===1?.04:b.e===3?-.05:0;if(b.e===1)R.push(['다루기 쉬움','g']);if(b.e===3)R.push(['손이 많이 감','r'])}
- const core=s;
- if(isMe&&fav(b.en)){s+=.06;R.unshift(['★ 내 주력','g'])}
- if(isMe){const tr=(ACC.b[b.en]||{}).tr||0;if(tr>=700){s+=tr>=1000?.05:.03;R.unshift([`손에 익음 (트로피 ${tr})`,'g'])}else if(hasAcc()&&tr>0&&tr<250){s-=.02;R.push([`거의 안 써봄 (트로피 ${tr})`,'r'])}}
- return{s,R,wp:teamWP([...mine,b],opp,mi,PEN-(strength(b,mi)-st.m))}; // 후보 본인은 표본 신뢰도까지 반영한 값으로
+ // 6) 내 계정 숙련도: 주력·트로피 보너스는 합쳐서 최대 +1.5%p(로짓 0.06)로 묶어 맵에 안 맞는 주력이 위로 올라오지 않게
+ if(isMe){let a=0;const tr=(ACC.b[b.en]||{}).tr||0;
+  if(fav(b.en)){a+=.04;R.unshift(['★ 내 주력','g'])}
+  if(tr>=700){a+=tr>=1000?.04:.025;R.unshift([`손에 익음 (트로피 ${tr})`,'g'])}else if(hasAcc()&&tr>0&&tr<250){a-=.02;R.push([`거의 안 써봄 (트로피 ${tr})`,'r'])}
+  s+=Math.min(.06,a)}
+ // 근거 한 줄: 점수에 가장 크게 기여한 부품 1~2개
+ const why=P.filter(x=>x[2]).sort((x,y)=>(x[0]==='V'?-1:0)-(y[0]==='V'?-1:0)||y[1]-x[1]);
+ const line=(opp.length===3||(opp.length&&good.length))?why.filter(x=>x[0]!=='V').concat(why.filter(x=>x[0]==='V')).slice(0,2):why.slice(0,2);
+ return{s,R,why:line.map(x=>x[2]).join(' · '),conf:confOf(st),ne:st.ne,nc,first:blind,wp:teamWP([...mine,b],opp,mi,PEN-(strength(b,mi)-st.m))};
 }
+// 추천 목록: 쓸 수 있는 브롤러만(내 차례 + 계정 연동이면 파워 11 이상), 안전장치 적용
+function recList(side,isMe){const U=used(),pool=B.filter(b=>!U.has(b.en)),accOn=S.own&&hasAcc();let p=pool,weak=[];
+ if(isMe&&accOn){p=pool.filter(b=>usable(b.en));weak=pool.filter(b=>!usable(b.en)).map(b=>({b,...score(b,side,true)})).sort((x,y)=>y.s-x.s)}
+ let list=p.map(b=>({b,...score(b,side,isMe)})).sort((x,y)=>y.s-x.s);
+ if(MD.on){const bad=list.slice(0,3).filter(x=>x.first&&x.nc>=5);if(bad.length){list=list.filter(x=>!bad.includes(x));list.splice(3,0,...bad)}}
+ list.weak=weak;return list}
 function banScore2(b,myTop,mineBan){
  const mi=S.map,st=MD.S[mi][b.en],R=[],U=used();
  const vals=B.filter(o=>!U.has(o.en)).map(o=>strength(o,mi)).sort((x,y)=>y-x),repl=vals[Math.min(9,vals.length-1)]||0;
@@ -315,7 +350,7 @@ function teamVal(side){
  let v=0;for(const b of me){v+=shrink(b);const t=M.top.find(x=>x[0]===b.en);if(t)v+=(t[1]-50)*.8;v+=(AFF[M.m][b.c]||0)*.6;for(const tr of M.tr)v+=(TR[tr][b.c]||0)*.4;for(const o of op)v+=mx(b,o)*.9}
  const cs=new Set(me.map(b=>b.c));v-=(me.length-cs.size)*.8;return{v,me};
 }
-return{bind,CLS,B,BY,BYU,UP,tcase,FREE,DM,BS,BP,BPV,EXP,LIVE,VS,WT,clip,clamp,MODE,MKO,mname,TRK,MAPS,GEN,rankMeta,lg,sg,MD,pp,TG,tg,kX,kpair,EC,XN,compTerm,wa,teamWP,strength,score2,banScore2,score,banScore,MX,mx,SYNC,sync,syn,AFF,TR,SAFE,W,pw,usable,fav,hasAcc,pwTxt,order,banOn,ebOn,used,nextAct,shrink,metaV,remAfter,scoreH,banScoreH,AV,teamVal,get S(){return S},get ACC(){return ACC}};
+return{bind,recList,countersOf,stab,oppPool,threat,confOf,CLS,B,BY,BYU,UP,tcase,FREE,DM,BS,BP,BPV,EXP,LIVE,VS,WT,clip,clamp,MODE,MKO,mname,TRK,MAPS,GEN,rankMeta,lg,sg,MD,pp,TG,tg,kX,kpair,EC,XN,compTerm,wa,teamWP,strength,score2,banScore2,score,banScore,MX,mx,SYNC,sync,syn,AFF,TR,SAFE,W,pw,usable,fav,hasAcc,pwTxt,order,banOn,ebOn,used,nextAct,shrink,metaV,remAfter,scoreH,banScoreH,AV,teamVal,get S(){return S},get ACC(){return ACC}};
 }
 const api={create};
 if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.BanpikEngine=api;
