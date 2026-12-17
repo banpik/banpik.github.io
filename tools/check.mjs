@@ -8,6 +8,14 @@ const require = createRequire(import.meta.url);
 const { create } = require('../docs/engine.js');
 const arg = new Set(process.argv.slice(2));
 const D = JSON.parse(readFileSync('docs/curated.json', 'utf8'));
+// 화면 코드 문법 검사: index.html 안의 스크립트가 깨지면 사이트가 통째로 안 뜨니까 먼저 확인
+{
+  const html = readFileSync('docs/index.html', 'utf8');
+  const codes = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+  for (const c of codes) { try { new Function(c); } catch (e) { console.log('index.html 스크립트 문법 오류:', e.message); process.exit(1); } }
+  if (!html.includes('<script src="engine.js"></script>')) { console.log('index.html이 engine.js를 불러오지 않아'); process.exit(1); }
+  console.log(`index.html 스크립트 ${codes.length}개 문법 OK`);
+}
 if (!existsSync('docs/meta.json')) {
   console.log('docs/meta.json이 없어서 실전 통계 검사는 건너뛰어. (먼저 node collector/collect.mjs build)');
   const E0 = create(D, null); console.log('정리 데이터 모드 엔진 생성 OK, 브롤러', E0.B.length + '명');
