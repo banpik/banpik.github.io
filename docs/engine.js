@@ -111,6 +111,22 @@ if(LIVE){
   for(const o of B){if(o===b)continue;const c=MD.cs(b,o),w=(bw[o.en]||[0])[0],f=(VS[ub+'|'+UP(o.en)]||[0])[0];tw+=w;sw+=w*c;tf+=f;sf+=f*c}
   const d=tw&&tf>=200?sw/tw-sf/tf:0;st.vd=d;return C[b.en]=st.s+d};
  MD.y=(a,b)=>{const k=a.en+'+'+b.en;if(k in cache)return cache[k];const v=WT[[UP(a.en),UP(b.en)].sort().join('|')],e=lg(p0(a))+lg(p0(b));return cache[k]=v?lg((v[1]+100*sg(e))/(v[0]+100))-e:0};
+ // ===== 예측 모델(판 하나하나로 6명을 동시에 학습한 값)이 있으면 세기·상성·시너지를 그걸로 바꿈 =====
+ // 같은 팀원·상대 영향이 분리된 값이라 '좋은 팀원 덕에 승률이 높아 보이는' 착시가 없어. 랭크 구간(MT.band)별 보정도 들어가 있어.
+ const MP=MT.model&&MT.model.params;
+ if(MP&&MT.model.trainN>=20000){
+  MD.model=true;MD.band=MT.band||'myth';MD.eval=MT.model.eval||null;
+  const bm=MP.band[MD.band]||{},SY={},CT={};
+  MP.syn.forEach(([a,b,v])=>{SY[a+'|'+b]=v;SY[b+'|'+a]=v});
+  MP.ctr.forEach(([a,b,v])=>{CT[a+'|'+b]=v;CT[b+'|'+a]=-v});
+  const fm=(b,M)=>{const n=UP(b.en);return(MP.main[n]||0)+(bm[n]||0)+((MP.mode[M.m]||{})[n]||0)+((MP.map[M.m+'|'+M.n]||{})[n]||0)};
+  MD.p0=b=>sg((MP.main[UP(b.en)]||0)+(bm[UP(b.en)]||0));
+  // 판이 거의 없는 브롤러는 모델 값도 0 근처라 '평균'으로 보임 → 표본 적으면 기존처럼 살짝 깎음
+  MAPS.forEach((M,mi)=>{for(const b of B){const st=MD.S[mi][b.en],f=fm(b,M),unc=Math.min(.15,1.5/Math.sqrt((st.ne||0)+20));st.m=f;st.s=f-unc;st.mf=f}});
+  MD.c=(b,o)=>CT[UP(b.en)+'|'+UP(o.en)]||0;
+  B.forEach(b=>{});for(let i=0;i<CSM.length;i++)CSM[i]=NaN;
+  MD.y=(a,b)=>SY[UP(a.en)+'|'+UP(b.en)]||0;
+ }
 }
 const pp=x=>(x>=0?'+':'')+(x*25).toFixed(1)+'%p';
 // ===== 전문가 상식: 브롤러별 '무엇을 잘 잡나' (공략 영상·가이드·커뮤니티에서 공통으로 말하는 것) =====
@@ -146,7 +162,7 @@ function teamWP(ours,theirs,mi,adj=0){let t=-adj;const st=MD.S[mi];
  for(const u of ours)t+=compTerm(u,theirs);for(const e of theirs)t-=compTerm(e,ours);
  for(let i=0;i<ours.length;i++)for(let j=i+1;j<ours.length;j++)t+=MD.y(ours[i],ours[j]);
  for(let i=0;i<theirs.length;i++)for(let j=i+1;j<theirs.length;j++)t-=MD.y(theirs[i],theirs[j]);
- return sg(t*.7)} // 0.7: 통계 합산이 실제보다 확신이 커지는 걸 줄이는 보정
+ return sg(t*(MD.model?1:.7))} // 모델이 있으면 학습에서 확률이 맞춰져 있어서 그대로, 없으면 0.7로 확신을 줄이는 보정
 function strength(b,mi){const st=MD.S[mi][b.en];return st.s+clamp(st.pop,-2,2)*.09+clamp((45-(b.mr||45))/45,-1,1)*.12} // 실전 승률 + 고수들 픽 빈도(얼마나 믿고 고르나) + 전문가 종합 티어
 let PEN=0;
 // 선픽 안정성 계수 (검증 목표에 맞춰 조정: tools/check.mjs)

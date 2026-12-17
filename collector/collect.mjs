@@ -6,7 +6,9 @@
 //   days/(전체 랭크 판 수·맵 승률만), samples/(백테스트용 짧은 원본 표본, 하루 최대 3,000판)
 import { readFile, writeFile, mkdir, readdir, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
+import { gzipSync, gunzipSync } from 'node:zlib';
 import path from 'node:path';
+import { fit, baseline, evaluate } from './model.mjs';
 
 const API = process.env.BS_API_BASE || 'https://bsproxy.royaleapi.dev/v1';
 const KEY = process.env.BS_API_KEY || '';
@@ -22,6 +24,9 @@ const RANKED_TYPES = new Set(['soloRanked', 'teamRanked']);
 // 경쟁전 판에서는 brawler.trophies 자리에 랭크 번호가 들어옴 (1=브론즈 I … 13=신화 I … 19=마스터 I)
 const HI_TIER = +(process.env.HI_TIER || 13);
 const TOP_TIER = +(process.env.TOP_TIER || 16);   // 전설 I
+// 사이트 '내 랭크 구간' 선택지와 같은 구간. 판의 6명 중 가장 낮은 랭크로 정함
+const BANDS = [['low', 1, 9], ['mid', 10, 12], ['myth', 13, 18], ['high', 19, 99]];
+const bandOf = t => (BANDS.find(([, a, z]) => t >= a && t <= z) || BANDS[0])[0];
 const TOP_EXTRA = +(process.env.TOP_EXTRA || 0.5); // 전설 이상 판은 신화 판(1.0)에 0.5를 더해 1.5배
 const SAMPLE_PER_DAY = +(process.env.SAMPLE_PER_DAY || 3000);
 // 상대 조합 효과를 재려고 브롤러 역할(탱커 T, 어쌔신 A, 투척수 R, 저격수 M)을 사이트 정리 파일에서 읽음
@@ -65,8 +70,12 @@ async function collect() {
   for (const k in seen) if (now - seen[k] > SEEN_HOURS * 3600e3) delete seen[k];
 
   // 1) 출발점: 나라별 상위 200명
-  const queue = [], queued = new Set();
-  const push = t => { t = t.replace(/^#/, '').toUpperCase(); if (!queued.has(t) && queued.size < MAX_PLAYERS) { queued.add(t); queue.push(t); } };
+  // 고랭크 줄(queue)과 저랭크 탐색 줄(xq). 저랭크 구간 통계도 내려고 전체 인원의 30%는 탐색 줄에서 씀
+  const queue = [], xq = [], queued = new Set();
+  const XMAX = Math.floor(MAX_PLAYERS * (+(process.env.EXPLORE_SHARE || 0.3)));
+  let xqueued = 0, xdone = 0;
+  const push = t => { t = t.replace(/^#/, '').toUpperCase(); if (!queued.has(t) && queued.size - xqueued < MAX_PLAYERS - XMAX) { queued.add(t); queue.push(t); } };
+  const pushX = t => { t = t.replace(/^#/, '').toUpperCase(); if (!queued.has(t) && xqueued < XMAX) { queued.add(t); xq.push(t); xqueued++; } };
   for (const c of COUNTRIES) {
     const r = await api(`/rankings/${c}/players?limit=200`);
     (r?.items || []).forEach(p => push(p.tag));
@@ -74,7 +83,7 @@ async function collect() {
   console.log('출발 인원', queue.length);
 
   // 2) 전투 기록 읽기 (경쟁전 판에 같이 있던 사람도 줄에 추가해서 고랭크 표본을 넓힘)
-  const days = {}, hdays = {}, tdays = {}, samples = {};
+  const days = {}, hdays = {}, tdays = {}, samples = {}, bdays = { low: {}, mid: {}, myth: {}, high: {} }, recs = {};
   let done = 0, ranked = 0, hi = 0, dup = 0;
   const tierHist = {};
   await loadClass();
@@ -83,14 +92,18 @@ async function collect() {
 
   let inflight = 0;
   async function worker() {
-    while (queue.length || inflight) {
-      if (!queue.length) { await sleep(200); continue; }
-      const tag = queue.shift();
+    while (queue.length || xq.length || inflight) {
+      if (!queue.length && !xq.length) { await sleep(200); continue; }
+      const useX = xq.length && (!queue.length || xdone < done * 0.3);
+      const tag = useX ? xq.shift() : queue.shift();
+      if (useX) xdone++;
       inflight++;
       const log = await api(`/players/${enc(tag)}/battlelog`).catch(e => { if (String(e).includes('403')) throw e; return null; });
       done++;
       for (const it of log?.items || []) {
         const b = it.battle, ev = it.event || {};
+        // 트로피전 등 일반 판에서 만난 사람은 저랭크 탐색 줄로 (경쟁전 저랭크 표본을 찾으려고)
+        if (b && !RANKED_TYPES.has(b.type) && Array.isArray(b.teams)) { for (const p of b.teams.flat()) if (p?.tag) pushX(p.tag); continue; }
         if (!b || !RANKED_TYPES.has(b.type) || !MODES[b.mode || ev.mode] || !Array.isArray(b.teams) || b.teams.length !== 2) continue;
         if (b.teams.some(t => t.length !== 3) || !(b.result === 'victory' || b.result === 'defeat')) continue;
         const tags = b.teams.flat().map(p => p.tag.replace('#', ''));
@@ -98,7 +111,8 @@ async function collect() {
         const tiers = b.teams.flat().map(p => +p.brawler?.trophies || 0);
         const tier = Math.min(...tiers);
         if (!seen[key]) tierHist[tier] = (tierHist[tier] || 0) + 1;
-        if (tier >= HI_TIER - 1) b.teams.flat().forEach(p => push(p.tag)); // 다이아 III 이상 판 사람만 이어서 따라가서 고랭크 표본을 늘림
+        if (tier >= HI_TIER - 1) b.teams.flat().forEach(p => push(p.tag)); // 다이아 III 이상 판 사람은 고랭크 줄로
+        else b.teams.flat().forEach(p => pushX(p.tag)); // 그 아래 판 사람은 저랭크 탐색 줄로
         if (seen[key]) { dup++; continue; }
         seen[key] = btime(it.battleTime).getTime();
         const me = b.teams.findIndex(t => t.some(p => p.tag.replace('#', '') === tag));
@@ -106,7 +120,9 @@ async function collect() {
         const winner = b.result === 'victory' ? me : 1 - me;
         const names = b.teams.map(t => t.map(p => p.brawler.name));
         const dk = day(btime(it.battleTime));
-        const sets = [getDay(days, dk)];
+        const sets = [getDay(days, dk), getDay(bdays[bandOf(tier)], dk)];
+        // 예측 모델 학습·검증용 판 기록: [최저 랭크, 모드|맵, 0팀, 1팀, 이긴 팀]
+        (recs[dk] || (recs[dk] = [])).push([tier, `${MODES[b.mode || ev.mode]}|${ev.map}`, names[0].map(n => n.toUpperCase()), names[1].map(n => n.toUpperCase()), winner]);
         if (tier >= HI_TIER) {
           sets.push(getDay(hdays, dk)); hi++;
           if (tier >= TOP_TIER) sets.push(getDay(tdays, dk));
@@ -140,7 +156,7 @@ async function collect() {
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
   // 3) 날짜별 파일에 더하기
-  for (const [sub, set] of [['days', days], ['days-hi', hdays], ['days-top', tdays]]) for (const [d, add] of Object.entries(set)) {
+  for (const [sub, set] of [['days', days], ['days-hi', hdays], ['days-top', tdays], ...Object.entries(bdays).map(([k, v]) => ['days-b/' + k, v])]) for (const [d, add] of Object.entries(set)) {
     const f = path.join(STORE, sub, d + '.json');
     const cur = await readJSON(f, empty()); cur.ec = cur.ec || {}; cur.vs = cur.vs || {}; cur.wt = cur.wt || {};
     cur.battles += add.battles;
@@ -154,6 +170,15 @@ async function collect() {
     if (sub === 'days') { delete cur.vs; delete cur.wt; delete cur.ec; }
     await writeJSON(f, cur);
   }
+  // 판 기록(날짜별 gzip). 최근 15일만 보관
+  const rdir = path.join(STORE, 'rec');
+  await mkdir(rdir, { recursive: true });
+  for (const [d, arr] of Object.entries(recs)) {
+    const f = path.join(rdir, d + '.jsonl.gz');
+    const old = existsSync(f) ? gunzipSync(await readFile(f)).toString() : '';
+    await writeFile(f, gzipSync(old + arr.map(r => JSON.stringify(r)).join('\n') + '\n'));
+  }
+  { const keepR = day(new Date(Date.now() - 15 * 864e5)); for (const f of await readdir(rdir)) if (f.slice(0, 10) < keepR) await unlink(path.join(rdir, f)); }
   for (const [d, add] of Object.entries(samples)) {
     const f = path.join(STORE, 'samples', d + '.json');
     const cur = await readJSON(f, []);
@@ -169,7 +194,7 @@ async function collect() {
   const tk = Object.keys(tierHist).map(Number);
   if (tk.length) console.log(`랭크 번호 확인: 최저 ${Math.min(...tk)}, 최고 ${Math.max(...tk)} (13=신화 I, 16=전설 I, 19=마스터 I 가정)`);
   await writeJSON(path.join(STORE, 'runs.json'), runs.slice(-60));
-  console.log(`완료: ${done}명, 새 경쟁전 ${ranked}판(신화 이상 ${hi}판), 중복 제거 ${dup}판`);
+  console.log(`완료: ${done}명(저랭크 탐색 ${xdone}명), 새 경쟁전 ${ranked}판(신화 이상 ${hi}판), 중복 제거 ${dup}판`);
 }
 
 // 통계 시작일 = max(최근 14일, curated.json의 season.statsFrom). 시즌 시작·큰 밸런스 패치 날짜를 적으면 그 전 판은 안 섞임
@@ -206,6 +231,35 @@ function addWeighted(agg, extra, k) {
   for (const m of Object.values(agg.maps)) rnd(m.b);
   for (const key of ['all', 'vs', 'wt', 'ec']) rnd(agg[key]);
 }
+// 판 기록으로 예측 모델 학습 + 최근 하루 판으로 검증
+async function fitModel() {
+  const rdir = path.join(STORE, 'rec');
+  if (!existsSync(rdir)) { console.log('예측 모델: 판 기록이 아직 없어'); return null; }
+  const win = day(new Date(Date.now() - WINDOW_DAYS * 864e5)), cutoff = STATS_FROM > win ? STATS_FROM : win;
+  const files = (await readdir(rdir)).filter(f => f.endsWith('.jsonl.gz') && f.slice(0, 10) >= cutoff).sort();
+  const byDay = [];
+  for (const f of files) byDay.push([f.slice(0, 10), gunzipSync(await readFile(path.join(rdir, f))).toString().split('\n').filter(Boolean).map(l => JSON.parse(l))]);
+  const all = byDay.flatMap(([, r]) => r);
+  if (all.length < +(process.env.MODEL_MIN || 8000)) { console.log(`예측 모델: 판 기록 ${all.length}개라 아직 학습 안 함`); return null; }
+  // 검증: 가장 최근 날짜(판이 1,500개 넘는 날)는 학습에서 빼고 맞히기 시험
+  let k = byDay.length - 1; while (k > 0 && byDay[k][1].length < 1500) k--;
+  const test = k > 0 ? byDay[k][1] : [], train = byDay.filter((_, i) => i !== k).flatMap(([, r]) => r);
+  const t0 = Date.now();
+  let ev = null;
+  if (test.length && train.length >= 5000) {
+    const m = fit(train, { log: s => console.log(s) });
+    const bandEval = {};
+    for (const bd of ['low', 'mid', 'myth', 'high']) { const tt = test.filter(r => bandOfTier(r[0]) === bd); if (tt.length >= 300) bandEval[bd] = evaluate(m.predict, tt); }
+    ev = { testDay: byDay[k][0], trainN: train.length, model: evaluate(m.predict, test), baseline: evaluate(baseline(train), test), coin: evaluate(() => .5, test), bands: bandEval };
+    console.log('예측 모델 검증:', JSON.stringify(ev));
+  }
+  const final = fit(all, {});
+  console.log(`예측 모델: ${all.length}판으로 학습 (${((Date.now() - t0) / 1000).toFixed(1)}초)`);
+  const bandN = {}; for (const r of all) { const b = bandOfTier(r[0]); bandN[b] = (bandN[b] || 0) + 1; }
+  return { pub: { trainN: all.length, bandN, eval: ev, params: final.exp() } };
+}
+const bandOfTier = t => bandOf(t);
+
 async function build() {
   await loadStatsFrom();
   // 신화 이상 판이 충분히 모이면 그것만 쓰고, 모자라면 전체 경쟁전 판으로 임시 대체
@@ -241,21 +295,53 @@ async function build() {
     console.log('맵 이미지 목록:', r.status, Object.keys(img).length + '개');
   } catch (e) { console.log('맵 이미지 목록을 못 받았어:', e.message); }
   const runs = await readJSON(path.join(STORE, 'runs.json'), []);
-  const meta = {
+  const mkMeta = (agg, recent, use, extra) => ({
     generated: new Date().toISOString(),
     windowDays: WINDOW_DAYS, statsFrom: STATS_FROM || null, topBattles: topSet.agg.battles, topWeight: 1 + TOP_EXTRA,
     from: use[0]?.slice(0, 10) || null, to: use.at(-1)?.slice(0, 10) || null,
     battles: agg.battles,
     basis, hiBattles: hiSet.agg.battles, hiMin: HI_MIN, allBattles: allSet.agg.battles,
     playersLastRun: runs.at(-1)?.players || 0,
+    ...extra,
+    trend,
     maps: Object.entries(agg.maps).map(([mk, m]) => { const [mode, map] = mk.split('|'); return { map, mode, img: img[mode + '|' + map] || img[map] || null, battles: m.n, recent: recent[mk] || 0, b: Object.entries(m.b).map(([n, [g, w]]) => [n, g, w]) }; }),
     all: Object.entries(agg.all).map(([n, [g, w]]) => [n, g, w]),
     // 표본이 너무 적은 상성·시너지는 버려서 파일 크기와 노이즈를 줄임
     vs: Object.entries(agg.vs).filter(([, [g]]) => g >= 15).map(([k, [g, w]]) => [...k.split('|'), g, w]),
     wt: Object.entries(agg.wt).filter(([, [g]]) => g >= 15).map(([k, [g, w]]) => [...k.split('|'), g, w]),
     ec: Object.entries(agg.ec).filter(([, [g]]) => g >= 10).map(([k, [g, w]]) => [...k.split('|'), g, w]),
-  };
+  });
+  // 최근 2일 vs 전체 기간: '오늘의 브롤러'(요즘 뜨는 브롤러)용. 신화 이상 판 기준
+  const trend = [];
+  { const dir = path.join(STORE, 'days-hi'); const fs2 = existsSync(dir) ? (await readdir(dir)).filter(f => f.endsWith('.json')).sort().slice(-2) : [];
+    const t2 = {}; for (const f of fs2) { const d = await readJSON(path.join(dir, f), null); if (!d) continue; for (const [n, [g, w]] of Object.entries(d.all || {})) { const v = t2[n] || (t2[n] = [0, 0]); v[0] += g; v[1] += w; } }
+    for (const [n, [g, w]] of Object.entries(t2)) if (g >= 100) trend.push([n, g, w]); }
+  const model = await fitModel();
+  const meta = mkMeta(agg, recent, use, { model: model?.pub || null });
   await writeJSON(OUT, meta);
+  // ===== 랭크 구간별 통계 파일 (meta-low/mid/myth/high.json) =====
+  // 구간 자기 판만 쓰는 게 원칙. 판이 BAND_MIN보다 적으면 바로 옆 구간 판을 모자란 만큼만 섞고, 그래도 너무 적으면 파일을 안 만듦(사이트가 기본 통계를 씀)
+  const BAND_MIN = +(process.env.BAND_MIN || 4000);
+  const bs = {}; for (const k of ['low', 'mid', 'myth', 'high']) bs[k] = await aggDir('days-b/' + k);
+  const nb = { low: [bs.mid], mid: [bs.low, bs.myth], myth: [hiSet], high: [topSet] };
+  for (const k of ['low', 'mid', 'myth', 'high']) {
+    // 신화~전설은 14일치가 쌓인 '신화 이상' 통계를 그대로 씀(이미 이 구간 판이 대부분). 마스터 이상은 자기 판이 적으면 전설 이상 통계로
+    if (k === 'myth' || (k === 'high' && bs.high.agg.battles < BAND_MIN && topSet.agg.battles >= BAND_MIN)) {
+      const src = k === 'myth' ? hiSet : topSet;
+      await writeJSON(path.join(path.dirname(OUT), `meta-${k}.json`), mkMeta(src.agg, src.recent, src.use, { band: k, bandOwn: bs[k].agg.battles, bandMix: [], bandSrc: k === 'myth' ? 'mythic+' : 'legend+', basis: 'mythic', model: model?.pub || null }));
+      console.log(`meta-${k}.json: ${k === 'myth' ? '신화 이상' : '전설 이상'} 통계 ${src.agg.battles}판 사용`); continue;
+    }
+    const own = bs[k], a = own.agg, info = { band: k, bandOwn: a.battles, bandMix: [] };
+    for (const nbs of nb[k]) {
+      if (a.battles >= BAND_MIN || !nbs.agg.battles) continue;
+      const w = Math.min(1, (BAND_MIN - a.battles) / nbs.agg.battles);
+      addWeighted(a, nbs.agg, w); a.battles += Math.round(nbs.agg.battles * w); info.bandMix.push(+w.toFixed(3));
+    }
+    if (a.battles < 1500) { console.log(`meta-${k}.json: 판 ${a.battles}개라 아직 안 만듦`); continue; }
+    const use2 = own.use.length ? own.use : (nb[k][0].use || []);
+    await writeJSON(path.join(path.dirname(OUT), `meta-${k}.json`), mkMeta(a, Object.keys(own.recent).length ? own.recent : nb[k][0].recent, use2, { ...info, basis: 'mythic', model: model?.pub || null }));
+    console.log(`meta-${k}.json: 자기 구간 ${info.bandOwn}판${info.bandMix.length ? ' + 옆 구간 섞음 ' + info.bandMix.join(',') : ''}`);
+  }
   console.log(`meta.json [${basis}] 전설 이상 ${topSet.agg.battles}판(×${1 + TOP_EXTRA}) / 신화 이상 ${hiSet.agg.battles}판 / 전체 ${allSet.agg.battles}판, 사용 ${meta.battles}판 (${meta.from} ~ ${meta.to}), 맵 ${meta.maps.length}개`);
 }
 
