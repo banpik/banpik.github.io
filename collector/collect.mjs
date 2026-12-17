@@ -1,8 +1,10 @@
 // BANPIK 밴픽 - 경쟁전 통계 수집기
 // Node 20 이상, 외부 패키지 없음.
 //   node collector/collect.mjs collect   상위 랭커 경쟁전 전투를 모아 store/에 하루 단위로 누적
-//   node collector/collect.mjs build     store/의 최근 14일을 합쳐 docs/meta.json 생성
-import { readFile, writeFile, mkdir, readdir } from 'node:fs/promises';
+//   node collector/collect.mjs build     store/의 최근 14일(시즌 시작일 이후)을 합쳐 docs/meta.json 생성
+// store/ 구조: days-hi/(6명 모두 신화 I 이상), days-top/(6명 모두 전설 I 이상, 빌드할 때 1.5배 무게),
+//   days/(전체 랭크 판 수·맵 승률만), samples/(백테스트용 짧은 원본 표본, 하루 최대 3,000판)
+import { readFile, writeFile, mkdir, readdir, unlink } from 'node:fs/promises';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
 
@@ -19,6 +21,9 @@ const COUNTRIES = (process.env.COUNTRIES || 'global,KR,JP,US,BR,MX,ES,FR,DE,IT,T
 const RANKED_TYPES = new Set(['soloRanked', 'teamRanked']);
 // 경쟁전 판에서는 brawler.trophies 자리에 랭크 번호가 들어옴 (1=브론즈 I … 13=신화 I … 19=마스터 I)
 const HI_TIER = +(process.env.HI_TIER || 13);
+const TOP_TIER = +(process.env.TOP_TIER || 16);   // 전설 I
+const TOP_EXTRA = +(process.env.TOP_EXTRA || 0.5); // 전설 이상 판은 신화 판(1.0)에 0.5를 더해 1.5배
+const SAMPLE_PER_DAY = +(process.env.SAMPLE_PER_DAY || 3000);
 // 상대 조합 효과를 재려고 브롤러 역할(탱커 T, 어쌔신 A, 투척수 R, 저격수 M)을 사이트 정리 파일에서 읽음
 let CLASS = {};
 async function loadClass() {
@@ -69,7 +74,7 @@ async function collect() {
   console.log('출발 인원', queue.length);
 
   // 2) 전투 기록 읽기 (경쟁전 판에 같이 있던 사람도 줄에 추가해서 고랭크 표본을 넓힘)
-  const days = {}, hdays = {};
+  const days = {}, hdays = {}, tdays = {}, samples = {};
   let done = 0, ranked = 0, hi = 0, dup = 0;
   const tierHist = {};
   await loadClass();
@@ -102,7 +107,13 @@ async function collect() {
         const names = b.teams.map(t => t.map(p => p.brawler.name));
         const dk = day(btime(it.battleTime));
         const sets = [getDay(days, dk)];
-        if (tier >= HI_TIER) { sets.push(getDay(hdays, dk)); hi++; }
+        if (tier >= HI_TIER) {
+          sets.push(getDay(hdays, dk)); hi++;
+          if (tier >= TOP_TIER) sets.push(getDay(tdays, dk));
+          // 백테스트용 원본 표본: [모드|맵, 팀A 3명, 팀B 3명, 이긴 팀 번호]
+          const sm = samples[dk] || (samples[dk] = []);
+          if (sm.length < SAMPLE_PER_DAY) sm.push([`${MODES[b.mode || ev.mode]}|${ev.map}`, names[0].map(n => n.toUpperCase()), names[1].map(n => n.toUpperCase()), winner]);
+        }
         ranked++;
         const mk = `${MODES[b.mode || ev.mode]}|${ev.map}`;
         for (const D of sets) {
@@ -129,9 +140,9 @@ async function collect() {
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
 
   // 3) 날짜별 파일에 더하기
-  for (const [sub, set] of [['days', days], ['days-hi', hdays]]) for (const [d, add] of Object.entries(set)) {
+  for (const [sub, set] of [['days', days], ['days-hi', hdays], ['days-top', tdays]]) for (const [d, add] of Object.entries(set)) {
     const f = path.join(STORE, sub, d + '.json');
-    const cur = await readJSON(f, empty()); cur.ec = cur.ec || {};
+    const cur = await readJSON(f, empty()); cur.ec = cur.ec || {}; cur.vs = cur.vs || {}; cur.wt = cur.wt || {};
     cur.battles += add.battles;
     for (const [mk, m] of Object.entries(add.maps)) {
       const c = cur.maps[mk] || (cur.maps[mk] = { n: 0, b: {} });
@@ -139,20 +150,37 @@ async function collect() {
       for (const [n, [g, w]] of Object.entries(m.b)) { const v = c.b[n] || (c.b[n] = [0, 0]); v[0] += g; v[1] += w; }
     }
     for (const k of ['all', 'vs', 'wt', 'ec']) for (const [n, [g, w]] of Object.entries(add[k] || {})) { const v = cur[k][n] || (cur[k][n] = [0, 0]); v[0] += g; v[1] += w; }
+    // 전체 랭크 판은 사이트가 상성·시너지를 안 쓰니까 판 수·맵 승률만 남겨 용량 절약
+    if (sub === 'days') { delete cur.vs; delete cur.wt; delete cur.ec; }
     await writeJSON(f, cur);
   }
+  for (const [d, add] of Object.entries(samples)) {
+    const f = path.join(STORE, 'samples', d + '.json');
+    const cur = await readJSON(f, []);
+    await writeJSON(f, cur.concat(add.slice(0, Math.max(0, SAMPLE_PER_DAY - cur.length))));
+  }
+  // 표본은 최근 14일만 보관
+  const sdir = path.join(STORE, 'samples'), keep = day(new Date(Date.now() - 14 * 864e5));
+  if (existsSync(sdir)) for (const f of await readdir(sdir)) if (f.slice(0, 10) < keep) await unlink(path.join(sdir, f));
   await writeJSON(path.join(STORE, 'seen.json'), seen);
   const runs = await readJSON(path.join(STORE, 'runs.json'), []);
   runs.push({ at: new Date().toISOString(), players: done, ranked, hi, dup, tierHist });
   console.log('판별 최저 랭크 번호 분포:', JSON.stringify(tierHist));
+  const tk = Object.keys(tierHist).map(Number);
+  if (tk.length) console.log(`랭크 번호 확인: 최저 ${Math.min(...tk)}, 최고 ${Math.max(...tk)} (13=신화 I, 16=전설 I, 19=마스터 I 가정)`);
   await writeJSON(path.join(STORE, 'runs.json'), runs.slice(-60));
   console.log(`완료: ${done}명, 새 경쟁전 ${ranked}판(신화 이상 ${hi}판), 중복 제거 ${dup}판`);
 }
 
+// 통계 시작일 = max(최근 14일, curated.json의 season.statsFrom). 시즌 시작·큰 밸런스 패치 날짜를 적으면 그 전 판은 안 섞임
+let STATS_FROM = '';
+async function loadStatsFrom() {
+  try { const c = JSON.parse(await readFile('docs/curated.json', 'utf8')); STATS_FROM = /^\d{4}-\d{2}-\d{2}$/.test(c.season?.statsFrom || '') ? c.season.statsFrom : ''; } catch { STATS_FROM = ''; }
+}
 async function aggDir(sub) {
   const dir = path.join(STORE, sub);
   const files = existsSync(dir) ? (await readdir(dir)).filter(f => f.endsWith('.json')).sort() : [];
-  const cutoff = day(new Date(Date.now() - WINDOW_DAYS * 864e5));
+  const win = day(new Date(Date.now() - WINDOW_DAYS * 864e5)), cutoff = STATS_FROM > win ? STATS_FROM : win;
   const recentCut = day(new Date(Date.now() - 4 * 864e5));
   const use = files.filter(f => f.slice(0, 10) >= cutoff);
   const agg = { battles: 0, maps: {}, all: {}, vs: {}, wt: {}, ec: {} }, recent = {};
@@ -169,12 +197,23 @@ async function aggDir(sub) {
   return { agg, recent, use };
 }
 
+// 전설 이상 판을 한 번 더(×TOP_EXTRA) 더해서 고랭크 판에 1.5배 무게. 판 수는 정수로 반올림
+function addWeighted(agg, extra, k) {
+  const add = (o, n, g, w) => { const v = o[n] || (o[n] = [0, 0]); v[0] += g * k; v[1] += w * k; };
+  for (const [mk, m] of Object.entries(extra.maps)) { const c = agg.maps[mk] || (agg.maps[mk] = { n: 0, b: {} }); for (const [n, [g, w]] of Object.entries(m.b)) add(c.b, n, g, w); }
+  for (const key of ['all', 'vs', 'wt', 'ec']) for (const [n, [g, w]] of Object.entries(extra[key] || {})) add(agg[key], n, g, w);
+  const rnd = o => { for (const v of Object.values(o)) { v[0] = Math.round(v[0]); v[1] = Math.round(v[1]); } };
+  for (const m of Object.values(agg.maps)) rnd(m.b);
+  for (const key of ['all', 'vs', 'wt', 'ec']) rnd(agg[key]);
+}
 async function build() {
+  await loadStatsFrom();
   // 신화 이상 판이 충분히 모이면 그것만 쓰고, 모자라면 전체 경쟁전 판으로 임시 대체
   const HI_MIN = +(process.env.HI_MIN || 1500);
-  const hiSet = await aggDir('days-hi'), allSet = await aggDir('days');
+  const hiSet = await aggDir('days-hi'), allSet = await aggDir('days'), topSet = await aggDir('days-top');
   const basis = hiSet.agg.battles >= HI_MIN ? 'mythic' : 'all';
   const { agg, recent, use } = basis === 'mythic' ? hiSet : allSet;
+  if (basis === 'mythic' && topSet.agg.battles) addWeighted(agg, topSet.agg, TOP_EXTRA);
   // 브롤러별 가젯·스타파워 목록(이름·설명): 상황별 세팅 추천에 씀. Brawlify 공개 데이터, 키 필요 없음
   try {
     const r = await fetch('https://api.brawlapi.com/v1/brawlers');
@@ -204,7 +243,7 @@ async function build() {
   const runs = await readJSON(path.join(STORE, 'runs.json'), []);
   const meta = {
     generated: new Date().toISOString(),
-    windowDays: WINDOW_DAYS,
+    windowDays: WINDOW_DAYS, statsFrom: STATS_FROM || null, topBattles: topSet.agg.battles, topWeight: 1 + TOP_EXTRA,
     from: use[0]?.slice(0, 10) || null, to: use.at(-1)?.slice(0, 10) || null,
     battles: agg.battles,
     basis, hiBattles: hiSet.agg.battles, hiMin: HI_MIN, allBattles: allSet.agg.battles,
@@ -217,7 +256,7 @@ async function build() {
     ec: Object.entries(agg.ec).filter(([, [g]]) => g >= 10).map(([k, [g, w]]) => [...k.split('|'), g, w]),
   };
   await writeJSON(OUT, meta);
-  console.log(`meta.json [${basis}] 신화 이상 ${hiSet.agg.battles}판 / 전체 ${allSet.agg.battles}판, 사용 ${meta.battles}판 (${meta.from} ~ ${meta.to}), 맵 ${meta.maps.length}개`);
+  console.log(`meta.json [${basis}] 전설 이상 ${topSet.agg.battles}판(×${1 + TOP_EXTRA}) / 신화 이상 ${hiSet.agg.battles}판 / 전체 ${allSet.agg.battles}판, 사용 ${meta.battles}판 (${meta.from} ~ ${meta.to}), 맵 ${meta.maps.length}개`);
 }
 
 const cmd = process.argv[2] || 'build';
