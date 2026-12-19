@@ -635,11 +635,11 @@ $('#reset').onclick=()=>{const m=S.map,r=S.rank,f=S.first,o=S.own,me=S.me;S=def(
 $('#q').oninput=render;
 // ===== 상황별 세팅 추천 =====
 // 가젯·스타파워: 공식 설명문에서 효과(회복·실드·이동기·군중제어·체력 비례 대미지 등)를 읽고, 지금 맵·모드·상대 조합에 필요한 효과에 점수를 줌
-const EF={heal:[/heal|recover|regenerat|restor/i,'회복'],shield:[/shield|damage reduction|reduc\w* (the )?damage|less damage|invulner|immune/i,'실드·피해 감소'],
- move:[/dash|jump|leap|teleport|movement speed|move faster|speed boost|faster/i,'이동기'],cc:[/stun|slow|knock|pull|grab|freez|root|silenc|blind|push|confus|charm|taunt|fear/i,'군중제어'],
- pct:[/% of (the )?(target|enemy|their)|maximum health|max health|current health|percent/i,'체력 비례 대미지'],dmg:[/extra damage|more damage|increase\w* (his |her |their )?damage|bonus damage|deal\w* \d+ damage/i,'대미지 증가'],
- wall:[/wall|obstacle|destroy/i,'벽 파괴'],vision:[/reveal|vision|visible|bush/i,'시야'],anti:[/reduc\w* heal|prevent\w* heal|can't heal|cannot heal|healing.*reduc/i,'회복 방해'],
- zone:[/area|zone|turret|spawn|summon|pet|minion|cloud|field/i,'지역 장악'],sup:[/super.{0,20}charg|charg.{0,20}super/i,'슈퍼 충전'],range:[/range|longer|further/i,'사거리']};
+const EF={heal:[/heal(?!th)|recover|regenerat|restor|회복/i,'회복'],shield:[/shield|damage reduction|reduc\w* (the )?damage|less damage|invulner|immune|보호막|피해량[^.]{0,12}감소|무적/i,'실드·피해 감소'],
+ move:[/dash|jump|leap|teleport|movement speed|move faster|speed boost|faster|대시|도약|점프|순간이동|이동 속도[^.]{0,10}(증가|빨라|빠르)|더 빠르게/i,'이동기'],cc:[/stun|slow|knock|pull|grab|freez|root|silenc|blind|push|confus|charm|taunt|fear|기절|느리게|감속|밀쳐|끌어당|넉백|침묵|매혹|속박/i,'군중제어'],
+ pct:[/% of (the )?(target|enemy|their)|maximum health|max health|current health|percent|최대 HP의|현재 HP/i,'체력 비례 대미지'],dmg:[/extra damage|more damage|increase\w* (his |her |their )?damage|bonus damage|deal\w* \d+ damage|추가 피해|피해량[^.]{0,12}증가/i,'대미지 증가'],
+ wall:[/wall|obstacle|destroy|벽|장애물/i,'벽 파괴'],vision:[/reveal|vision|visible|bush|드러|시야|수풀/i,'시야'],anti:[/reduc\w* heal|prevent\w* heal|can't heal|cannot heal|healing.*reduc|회복[^.]{0,10}(감소|방해|막)/i,'회복 방해'],
+ zone:[/area|zone|turret|spawn|summon|pet|minion|cloud|field|구역|소환|포탑|펫/i,'지역 장악'],sup:[/super.{0,20}charg|charg.{0,20}super|특수 공격[^.]{0,15}충전|충전[^.]{0,15}특수 공격/i,'슈퍼 충전'],range:[/range|longer|further|사거리/i,'사거리']};
 const HEALERS=new Set(['Poco','Pam','Byron','Berry','Kit','Doug','Gus','Lumi','Ollie']);
 function situ(b,side){const M=MAPS[S.map],opp=(side==='u'?S.ep:S.up).filter(Boolean).map(n=>BY[n]),mine=(side==='u'?S.up:S.ep).filter(Boolean).map(n=>BY[n]).filter(x=>x!==b);
  const n=c=>opp.filter(o=>o.c===c).length;return{M,opp,mine,T:n('T'),A:n('A'),R:n('R'),Mk:n('M'),H:opp.filter(o=>HEALERS.has(o.en)).length,bush:(M.tr||[]).includes('bush'),walls:(M.tr||[]).includes('walls'),open:(M.tr||[]).includes('open')}}
@@ -670,15 +670,15 @@ const GKO={DAMAGE:'대미지 기어',SHIELD:'실드 기어',SPEED:'스피드 기
 const GD={DAMAGE:'체력이 절반 아래일 때 대미지 증가',SHIELD:'실드가 생겨 한 번 더 버팀',SPEED:'수풀 안에서 이동 속도 증가',VISION:'가젯을 쓰면 근처 적 위치 공개',HEALTH:'체력 회복 속도 증가','GADGET CHARGE':'가젯 사용 횟수 +1'};
 function openBuild(en){const b=BY[en];if(!b)return;const it=IT&&IT[UP(en)];const side=S.ep.includes(en)?'e':'u';const x=situ(b,side),W=effW(b,x);
  const own=(ACC.b[en]||{}).it,has=n=>own&&own.length?(own.includes(String(n).toUpperCase())?'<span class="chip g">보유</span>':'<span class="chip r">미보유</span>'):'';
- const sec=(ttl,arr)=>{if(!arr||!arr.length)return'';const r=arr.map(([id,nm,desc])=>({nm,desc,...rateItem(desc,W)})).sort((p,q)=>q.s-p.s);
-  return`<div class="bsec">${ttl}</div>`+r.map((o,i)=>{const reasons=[...new Set(o.hit.flatMap(k=>W.why[k]||[]))];return`<div class="bi${i===0?' best':''}"><h4>${i===0?'추천 ':''}${esc(nm2(o.nm))} ${has(o.nm)}</h4><div class="chips" style="margin-top:0">${o.hit.map(k=>chip(EF[k][1],W.why[k]?'g':'')).join('')}</div>${reasons.length?`<p><b>지금 맞는 이유:</b> ${esc(reasons.slice(0,3).join(', '))}</p>`:''}<p>${esc(o.desc)}</p></div>`}).join('')};
+ const sec=(ttl,arr)=>{if(!arr||!arr.length)return'';const r=arr.map(([id,nm,desc,kn,kd])=>({nm,desc,kn,kd,...rateItem(desc+' '+(kd||''),W)})).sort((p,q)=>q.s-p.s);
+  return`<div class="bsec">${ttl}</div>`+r.map((o,i)=>{const reasons=[...new Set(o.hit.flatMap(k=>W.why[k]||[]))];return`<div class="bi${i===0?' best':''}"><h4 title="${esc(nm2(o.nm))}">${i===0?'추천 ':''}${esc(o.kn||nm2(o.nm))} ${has(o.nm)}</h4><div class="chips" style="margin-top:0">${o.hit.map(k=>chip(EF[k][1],W.why[k]?'g':'')).join('')}</div>${reasons.length?`<p><b>지금 맞는 이유:</b> ${esc(reasons.slice(0,3).join(', '))}</p>`:''}<p>${esc(o.kd||o.desc)}</p></div>`}).join('')};
  const gr=gearRec(b,x);
  const ctx=[x.T?`탱커 ${x.T}`:'',x.A?`어쌔신 ${x.A}`:'',x.R?`투척수 ${x.R}`:'',x.Mk?`저격수 ${x.Mk}`:'',x.H?`힐러 ${x.H}`:''].filter(Boolean).join(' · ');
  $('#bdt').textContent=`${b.ko} 세팅 추천`;
  $('#bdb').innerHTML=`<p class="mute" style="margin:0">${esc(MODE[x.M.m])} · ${esc(MKO[x.M.n]||x.M.n)} · 상대 ${ctx||'아직 모름(맵·모드 기준)'}</p>`+
   (it?sec('가젯',it.g)+sec('스타파워',it.s):'<p>가젯·스타파워 목록을 아직 못 불러왔어.</p>')+
   `<div class="bsec">기어 2개</div>`+gr.slice(0,2).map(([k,[v,why]],i)=>`<div class="bi best"><h4>${GKO[k]} ${has(k)}</h4><p>${GD[k]}${why.length?' · '+esc(why.slice(-2).join(', ')):''}</p></div>`).join('')+
-  `<p class="mute" style="font-size:12px;margin-top:10px">가젯·스타파워는 공식 설명문에 적힌 효과를 지금 맵·모드·상대 조합에 맞춰 점수 매긴 거야. 이름은 게임 데이터의 영어 이름이야.${own&&own.length?'':' 계정을 불러오면 보유 여부도 보여.'}</p>`;
+  `<p class="mute" style="font-size:12px;margin-top:10px">가젯·스타파워는 공식 설명문에 적힌 효과를 지금 맵·모드·상대 조합에 맞춰 점수 매긴 거야. 이름·설명은 게임 속 한국어 문구야(레벨마다 바뀌는 수치는 '일정량'으로 적었어).${own&&own.length?'':' 계정을 불러오면 보유 여부도 보여.'}</p>`;
  $('#bd').hidden=false;document.body.style.overflow='hidden'}
 const nm2=s=>String(s).toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
 $('#bdx').onclick=()=>{$('#bd').hidden=true;document.body.style.overflow=''};$('#bd').onclick=e=>{if(e.target.id==='bd'){$('#bd').hidden=true;document.body.style.overflow=''}};

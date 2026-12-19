@@ -9,6 +9,7 @@ import { existsSync } from 'node:fs';
 import { gzipSync, gunzipSync } from 'node:zlib';
 import path from 'node:path';
 import { fit, baseline, evaluate } from './model.mjs';
+import { koItems } from './ko.mjs';
 
 const API = process.env.BS_API_BASE || 'https://bsproxy.royaleapi.dev/v1';
 const KEY = process.env.BS_API_KEY || '';
@@ -310,6 +311,10 @@ async function build() {
           console.log('공식 목록으로 채운 브롤러:', k, b.id);
         }
       } catch (e) { console.log('공식 브롤러 목록 실패:', e.message); }
+      // 가젯·스타파워에 한국어 이름·설명 붙이기 → [id, 영어 이름, 영어 설명, 한국어 이름, 한국어 설명]
+      { const ko = await koItems(STORE); let n = 0, miss = [];
+        for (const [k, v] of Object.entries(items)) for (const arr of [v.g, v.s]) for (const x of arr) { const t = ko[x[0]]; if (t) { x[3] = t[0]; x[4] = t[1]; n++; } else miss.push(k + ':' + x[1]); }
+        console.log('한국어 붙인 가젯·스타파워:', n + '개' + (miss.length ? ', 영어로 남은 것 ' + miss.length + '개: ' + miss.slice(0, 12).join(', ') : '')); }
       await writeFile(path.join(path.dirname(OUT), 'items.json'), JSON.stringify(items));
       console.log('가젯·스타파워 목록:', Object.keys(items).length + '명');
     }
