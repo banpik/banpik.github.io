@@ -635,7 +635,7 @@ $('#reset').onclick=()=>{const m=S.map,r=S.rank,f=S.first,o=S.own,me=S.me;S=def(
 $('#q').oninput=render;
 // ===== 상황별 세팅 추천 =====
 // 가젯·스타파워: 공식 설명문에서 효과(회복·실드·이동기·군중제어·체력 비례 대미지 등)를 읽고, 지금 맵·모드·상대 조합에 필요한 효과에 점수를 줌
-const EF={heal:[/heal(?!th)|recover|regenerat|restor|회복/i,'회복'],shield:[/shield|damage reduction|reduc\w* (the )?damage|less damage|invulner|immune|보호막|피해량[^.]{0,12}감소|무적/i,'실드·피해 감소'],
+const EF={heal:[/heal(?!th)|recover|regenerat|restor|회복|치유/i,'회복'],shield:[/shield|damage reduction|reduc\w* (the )?damage|less damage|invulner|immune|보호막|피해량[^.]{0,12}감소|무적/i,'실드·피해 감소'],
  move:[/dash|jump|leap|teleport|movement speed|move faster|speed boost|faster|대시|도약|점프|순간이동|이동 속도[^.]{0,10}(증가|빨라|빠르)|더 빠르게/i,'이동기'],cc:[/stun|slow|knock|pull|grab|freez|root|silenc|blind|push|confus|charm|taunt|fear|기절|느리게|감속|밀쳐|끌어당|넉백|침묵|매혹|속박/i,'군중제어'],
  pct:[/% of (the )?(target|enemy|their)|maximum health|max health|current health|percent|최대 HP의|현재 HP/i,'체력 비례 대미지'],dmg:[/extra damage|more damage|increase\w* (his |her |their )?damage|bonus damage|deal\w* \d+ damage|추가 피해|피해량[^.]{0,12}증가/i,'대미지 증가'],
  wall:[/wall|obstacle|destroy|벽|장애물/i,'벽 파괴'],vision:[/reveal|vision|visible|bush|드러|시야|수풀/i,'시야'],anti:[/reduc\w* heal|prevent\w* heal|can't heal|cannot heal|healing.*reduc|회복[^.]{0,10}(감소|방해|막)/i,'회복 방해'],
