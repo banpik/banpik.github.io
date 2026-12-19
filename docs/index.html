@@ -115,7 +115,8 @@ nav a[aria-current=page]{background:var(--yel);color:#111;border-color:#0b1a4a;b
 <div id="sbar" class="sbar" hidden></div>
 <main class="wrap">
 <section id="v-draft" class="view" style="padding-bottom:0">
- <div class="card">
+ <div class="card" id="setcard">
+  <button class="setsum" id="setsum" type="button"></button>
   <div class="ctl">
    <div class="sel wide">경쟁전 맵<button class="mapbtn" id="mapbtn" type="button"><span id="mapthumb"></span><span id="mapname"></span><b>바꾸기</b></button><select id="map" class="inp" hidden></select></div>
    <label class="sel wide">내 랭크 구간<select id="rank" class="inp">
@@ -733,7 +734,11 @@ function mapHero(){const M=MAPS[S.map],el=$('#maphero');if(!el)return;
   if(se&&se.season){t=`새 시즌 ${se.season.slice(5).replace('-','/')}~ · 새 판 ${(se.newBattles||0).toLocaleString()}개${se.oldWeight>0?` + 지난 시즌 판 ${Math.round(se.oldWeight*100)}% 섞음 (새 판이 쌓이면 자동으로 줄어)`:'만 사용'}`}
   if(FREE_STALE)t+=`${t?' · ':''}이번 시즌 무료 맥스 6명은 확인 중이라 파워 11 브롤러만 추천해`;
   sb.innerHTML=t?`<div class="seasonbar">${esc(t)}</div>`:''}}
-function mapBtn(){mapHero();const M=MAPS[S.map];$('#mapthumb').innerHTML=M.img?`<img src="${esc(M.img)}" alt="" loading="lazy">`:'<span class="ph"></span>';$('#mapname').textContent=`${MODE[M.m]} · ${MKO[M.n]||M.n}`}
+// 폰에선 설정 카드를 한 줄 요약으로 접어서 보드·입력 패드가 바로 보이게
+function setSum(){const M=MAPS[S.map],R={low:'브론즈~골드',mid:'다이아',myth:'신화~전설',high:'마스터+'};
+ $('#setsum').innerHTML=`<span>${M.img?`<img src="${esc(M.img)}" alt="" loading="lazy" onerror="this.remove()">`:''}<span><b>${esc(MKO[M.n]||M.n)}</b><small class="mute">${esc(MODE[M.m])} · ${R[S.rank]} · ${S.first?'선픽':'후픽'} · 내 차례 ${S.me+1}</small></span></span><em>설정 ${$('#setcard').classList.contains('open')?'▴':'▾'}</em>`}
+$('#setsum').onclick=()=>{$('#setcard').classList.toggle('open');setSum()};
+function mapBtn(){mapHero();setSum();const M=MAPS[S.map];$('#mapthumb').innerHTML=M.img?`<img src="${esc(M.img)}" alt="" loading="lazy">`:'<span class="ph"></span>';$('#mapname').textContent=`${MODE[M.m]} · ${MKO[M.n]||M.n}`}
 $('#mapbtn').onclick=()=>{const ord=['gg','bb','ko','hz','he','bo'];$('#mpg').innerHTML=ord.map(md=>{const l=MAPS.map((m,i)=>[m,i]).filter(([m])=>m.m===md);return l.length?`<div class="mpm">${MODE[md]}</div><div class="mpg">${l.map(([m,i])=>`<button class="mpc" data-m="${i}" aria-pressed="${i===S.map}">${m.img?`<img src="${esc(m.img)}" alt="" loading="lazy">`:'<span class="ph"></span>'}${esc(MKO[m.n]||m.n)}</button>`).join('')}</div>`:''}).join('');$('#mp').hidden=false};
 $('#mpx').onclick=()=>{$('#mp').hidden=true};$('#mp').onclick=e=>{if(e.target.id==='mp')$('#mp').hidden=true};
 function sbar(){const on=location.hash.slice(1)==='draft'||!location.hash;const el=$('#sbar');el.hidden=!on||!S.act;document.body.classList.toggle('hasbar',!el.hidden);if(el.hidden)return;
@@ -1088,6 +1093,13 @@ nav a[aria-current=page]{background:rgba(255,201,60,.14)!important;color:var(--y
 .qt.en.hot{border-color:#ff7a88;background:linear-gradient(180deg,rgba(240,71,91,.16),#111a30)}
 .qt i{position:absolute;top:3px;left:4px;font-style:normal;font-size:11px;font-weight:900;background:var(--yel);color:#141414;border-radius:6px;padding:0 5px}
 .qt.en i{background:#ff7a88}
+.setsum{display:none}
+@media(max-width:700px){.board{grid-template-columns:1fr 1fr!important;gap:8px!important;margin-top:10px!important}.team{padding:10px 8px!important}.team h3{font-size:16px!important;flex-wrap:wrap}.team h3 small{font-size:11px!important;display:block}.team .lbl{font-size:11px;margin:4px 0 2px}.slots{gap:4px!important}.slot{min-height:58px!important;font-size:10px!important;padding:2px!important}.slot.ban,.slots#ub .slot,.slots#eb .slot{min-height:40px!important}.slot.f .tok{width:42px;height:42px}.slot.f i{display:none}.slot.f span{font-size:11px}#eb .note,.ebnote{font-size:10px}}
+@media(max-width:700px){.setsum{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;background:none;border:0;color:var(--ink);padding:2px;text-align:left;cursor:pointer}
+ .setsum span{display:flex;align-items:center;gap:8px;min-width:0}.setsum span span{flex-direction:column;align-items:flex-start;gap:0}.setsum img{width:34px;height:44px;object-fit:cover;border-radius:6px}
+ .setsum small{display:block;font-size:12px}.setsum em{font-style:normal;font-weight:700;color:var(--yel);white-space:nowrap}
+ #setcard:not(.open) .ctl,#setcard:not(.open) #seasonbar,#setcard:not(.open) .info{display:none}
+ #setcard{padding:10px 12px!important}}
 .qstrip{display:flex;align-items:center;gap:6px;margin-top:10px;overflow-x:auto}
 .qside{display:flex;gap:4px;align-items:center}.qside .sep{width:6px}
 .qs{width:38px;height:38px;flex:none;border-radius:10px;border:1px dashed rgba(255,255,255,.25);background:rgba(5,10,25,.3);padding:0;display:grid;place-items:center;cursor:pointer}
