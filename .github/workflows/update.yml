@@ -47,6 +47,8 @@ jobs:
         run: node collector/collect.mjs collect
 
       - name: 통계 파일 만들기
+        env:
+          BS_API_KEY: ${{ secrets.BS_API_KEY }}
         run: node collector/collect.mjs build
 
       - name: 누적 통계 저장

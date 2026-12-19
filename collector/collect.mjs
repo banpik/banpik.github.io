@@ -299,6 +299,17 @@ async function build() {
         const pick = a => (a || []).map(x => [x.id, x.name, String(x.description || '').replace(/\s+/g, ' ').trim()]);
         items[String(b.name).toUpperCase()] = { g: pick(b.gadgets), s: pick(b.starPowers), img: b.imageUrl2 || b.imageUrl || null, id: b.id };
       }
+      // Brawlify에 아직 없는 새 브롤러는 공식 API 목록(id)으로 초상화 주소를 채워
+      if (KEY) try {
+        const off = await api('/brawlers');
+        for (const b of off?.items || []) {
+          const k = String(b.name).toUpperCase();
+          if (items[k]) continue;
+          const nm = a => (a || []).map(x => [x.id, x.name, '']);
+          items[k] = { g: nm(b.gadgets), s: nm(b.starPowers), img: `https://cdn.brawlify.com/brawlers/borderless/${b.id}.png`, id: b.id };
+          console.log('공식 목록으로 채운 브롤러:', k, b.id);
+        }
+      } catch (e) { console.log('공식 브롤러 목록 실패:', e.message); }
       await writeFile(path.join(path.dirname(OUT), 'items.json'), JSON.stringify(items));
       console.log('가젯·스타파워 목록:', Object.keys(items).length + '명');
     }
