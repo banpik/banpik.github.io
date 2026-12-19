@@ -338,6 +338,11 @@ body.hasbar{padding-bottom:76px}
   <p class="mute" style="margin:6px 0 0">내 파워 레벨을 넣어두면 밴픽 도우미가 경쟁전에서 못 쓰는 브롤러(파워 11 미만)는 내 픽 추천에서 빼. 친구가 이 링크를 열면 친구 계정은 친구 브라우저에 따로 저장돼서 서로 안 섞여.</p>
   <div class="chips" id="accsum" style="margin-top:12px"></div>
  </div>
+ <div class="card" style="margin-top:14px" id="blcard">
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"><h2 class="ttl">최근 경쟁전 분석</h2><button class="btn" id="blbtn">새로고침</button></div>
+  <p class="mute" style="margin:6px 0 0;font-size:13px">최근 경쟁전 판마다 밴픽만 보고 계산한 예상 승률과 실제 결과를 비교해서, 밴픽에서 진 판인지 플레이에서 진 판인지 갈라줘.</p>
+  <div id="blout" style="margin-top:10px"></div>
+ </div>
  <div class="card" style="margin-top:14px" id="valcard"></div>
  <div class="card" style="margin-top:14px" id="upcard">
   <h2 class="ttl">키우기 추천</h2>
@@ -812,6 +817,34 @@ $('#tagf').onsubmit=e=>{e.preventDefault();
  $('#links').innerHTML=L.map(([n,u,d])=>`<a class="lk" href="${esc(u)}" target="_blank" rel="noopener"><b>${n} ↗</b><small>${d}</small><br><small>#${esc(t)}</small></a>`).join('');
  if(CFG.worker)loadAcc(t,true);
 };
+// ===== 최근 경쟁전 분석 =====
+const MCODE={gemGrab:'gg',brawlBall:'bb',knockout:'ko',hotZone:'hz',heist:'he',bounty:'bo'};
+const ago=t=>{const d=(Date.now()-Date.parse(String(t).replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2}).*$/,'$1-$2-$3T$4:$5:$6Z')))/6e4;return d<60?Math.max(1,Math.round(d))+'분 전':d<1440?Math.round(d/60)+'시간 전':Math.round(d/1440)+'일 전'};
+async function loadBattles(){const el=$('#blout');if(!el)return;if(!CFG.worker||!ACC.tag){el.innerHTML='<p class="mute">위에서 태그로 계정을 불러오면 최근 경쟁전 판이 나와.</p>';return}
+ el.innerHTML='<p class="mute">불러오는 중…</p>';
+ try{const r=await fetch(CFG.worker.replace(/\/$/,'')+'/battles/'+encodeURIComponent(ACC.tag));const j=await r.json().catch(()=>({}));
+  if(r.status===404&&/형식/.test(j.error||'')){el.innerHTML='<p class="mute">태그 조회 서버 코드를 새 버전으로 바꾸면 여기에 최근 경쟁전 판이 나와.</p>';return}
+  if(!r.ok)throw new Error(j.error||r.status);renderBattles(j.battles||[])}catch(e){el.innerHTML=`<p style="color:var(--red)">최근 판을 불러오지 못했어: ${esc(e.message||e)}</p>`}}
+function renderBattles(bs){const el=$('#blout');if(!bs.length){el.innerHTML='<p class="mute">최근 25판 안에 경쟁전 판이 없어. 경쟁전을 몇 판 하고 다시 눌러봐.</p>';return}
+ let W=0,EW=0,N=0;const lossBy={},lossMap={};
+ const rows=bs.map(bt=>{const md=MCODE[bt.mode],mi=MAPS.findIndex(M=>M.n===bt.map&&M.m===md);
+  const T=bt.teams.map(t=>t.map(x=>({x,b:BYU[UP(x.brawler||'')]})));const ours=T[bt.mine],th=T[1-bt.mine];
+  const ok=ours.every(o=>o.b)&&th.every(o=>o.b);const wp=MD.on&&mi>=0&&ok?teamWP(ours.map(o=>o.b),th.map(o=>o.b),mi):null;
+  const res=bt.result==='victory'?'w':bt.result==='defeat'?'l':'d';
+  if(wp!=null&&res!=='d'){N++;EW+=wp;if(res==='w')W++}
+  if(res==='l'){th.forEach(o=>{if(o.b)lossBy[o.b.en]=(lossBy[o.b.en]||0)+1});const k=MKO[bt.map]||bt.map;lossMap[k]=(lossMap[k]||0)+1}
+  let v='',vc='';if(wp!=null){if(res==='l'&&wp<.45){v='밴픽에서 불리했어';vc='r'}else if(res==='l'&&wp>=.55){v='밴픽은 유리했는데 짐';vc=''}else if(res==='w'&&wp<.45){v='불리한 밴픽을 이겨냄';vc='g'}else if(res==='w'&&wp>=.55){v='밴픽 이득으로 이김';vc='g'}else v='밴픽은 비슷했어'}
+  const me=ours.find(o=>o.x.tag==='#'+ACC.tag);
+  const tt=(arr,mine)=>arr.map(o=>`<span class="bt${mine&&o===me?' me':''}">${o.b?tok(o.b):`<span class="tok">?</span>`}</span>`).join('');
+  return`<div class="brow ${res}"><div class="bres">${res==='w'?'승':res==='l'?'패':'무'}</div><div class="bmid"><b>${esc(MKO[bt.map]||bt.map||'?')}</b> <small class="mute">${esc(MODE[md]||bt.mode||'')} · ${ago(bt.time)}${bt.star?' · ★ 스타 플레이어':''}</small>
+   <div class="bteams">${tt(ours,true)}<small class="mute">vs</small>${tt(th,false)}</div>
+   ${wp!=null?`<div class="chips" style="margin-top:4px">${chip(`밴픽 예상 승률 ${(wp*100).toFixed(0)}%`,wp>=.5?'g':'r')}${v?chip(v,vc):''}${me&&me.b&&mi>=0&&MD.on?chip(`내 픽 ${me.b.ko}: 이 맵 세기 ${pp(MD.S[mi][me.b.en].m)}`):''}</div>`:`<small class="mute">지금 경쟁전 맵 목록에 없는 맵이라 예상 승률을 못 냈어</small>`}</div></div>`});
+ const lb=Object.entries(lossBy).sort((a,b)=>b[1]-a[1]).slice(0,4),lm=Object.entries(lossMap).sort((a,b)=>b[1]-a[1]).slice(0,3);
+ const diff=W-EW;
+ el.innerHTML=(N?`<div class="vgrid" style="margin-top:0">${`<div class="vbox"><b>${W}<small> / ${N}</small></b><small class="mute">실제 이긴 판</small></div><div class="vbox"><b>${EW.toFixed(1)}</b><small class="mute">밴픽만 보면 기대 승리 수</small></div><div class="vbox"><b style="color:${diff>=0?'var(--good)':'var(--red)'}">${diff>=0?'+':''}${diff.toFixed(1)}</b><small class="mute">${diff>=0?'밴픽보다 플레이로 더 이김':'밴픽보다 덜 이김(플레이·운)'}</small></div>`}</div>
+  <p class="mute" style="margin:8px 0 0;font-size:13px">${lb.length?`진 판에서 자주 만난 상대: <b>${lb.map(([n,c])=>esc(BY[n].ko)+' '+c+'번').join(', ')}</b>. `:''}${lm.length?`진 판이 많은 맵: <b>${lm.map(([k,c])=>esc(k)+' '+c+'번').join(', ')}</b>.`:''}</p>`:'')+
+  `<div style="display:grid;gap:6px;margin-top:10px">${rows.join('')}</div>`}
+$('#blbtn').onclick=loadBattles;
 async function loadAcc(t,loud){
  const msg=$('#tagmsg');if(loud){msg.style.color='var(--mute)';msg.textContent='계정 불러오는 중…'}
  try{
@@ -821,7 +854,7 @@ async function loadAcc(t,loud){
   const nb={};let n=0;
   for(const x of j.brawlers||[]){const b=BYU[UP(x.name)];if(!b)continue;nb[b.en]={p:Math.max(0,Math.min(11,+x.power||0)),tr:+x.trophies||0,f:fav(b.en),it:[...(x.gadgets||[]),...(x.starPowers||[]),...(x.gears||[])].map(s=>String(s).toUpperCase())};n++}
   for(const k in ACC.b)if(ACC.b[k].f&&!nb[k])nb[k]={p:0,f:true};
-  ACC.b=nb;ACC.tag=t;ACC.name=j.name;ACC.at=Date.now();save();acct();render();
+  ACC.b=nb;ACC.tag=t;ACC.name=j.name;ACC.at=Date.now();save();acct();render();loadBattles();
   msg.style.color='var(--good)';msg.textContent=`${j.name} 계정을 불러왔어. 브롤러 ${n}명, 경쟁전에 쓸 수 있는 브롤러 ${B.filter(b=>usable(b.en)).length}명. 밴픽 도우미에 바로 반영돼.`;
  }catch(e){if(loud){msg.style.color='var(--red)';msg.textContent='계정을 불러오지 못했어: '+(e.message||e)}}
 }
@@ -993,7 +1026,7 @@ function route(){
  views.forEach(x=>$('#v-'+x).classList.toggle('on',x===v));
  $('#draft-lower').style.display=v==='draft'?'':'none';
  document.querySelectorAll('#nav a').forEach(a=>{if(a.getAttribute('href')==='#'+v)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
- if(v==='home')home();if(v==='guide'){const c=$('#calib');if(c)c.innerHTML=calibHTML()}if(v==='tier')tier();if(v==='brawler')bview();if(v==='player')acct();if(v==='draft')render();
+ if(v==='home')home();if(v==='player'&&!window._blLoaded&&ACC.tag&&CFG.worker){window._blLoaded=1;loadBattles()}if(v==='guide'){const c=$('#calib');if(c)c.innerHTML=calibHTML()}if(v==='tier')tier();if(v==='brawler')bview();if(v==='player')acct();if(v==='draft')render();
 }
 addEventListener('hashchange',()=>{route();sbar()});
 route();
@@ -1097,6 +1130,10 @@ nav a[aria-current=page]{background:rgba(255,201,60,.14)!important;color:var(--y
 .qt.en.hot{border-color:#ff7a88;background:linear-gradient(180deg,rgba(240,71,91,.16),#111a30)}
 .qt i{position:absolute;top:3px;left:4px;font-style:normal;font-size:11px;font-weight:900;background:var(--yel);color:#141414;border-radius:6px;padding:0 5px}
 .qt.en i{background:#ff7a88}
+.brow{display:grid;grid-template-columns:42px 1fr;gap:10px;align-items:start;padding:8px;border-radius:12px;background:#0e1529;border:1px solid var(--line)}
+.bres{width:42px;height:42px;border-radius:10px;display:grid;place-items:center;font-weight:900;font-size:16px;background:#1a2440}
+.brow.w .bres{background:rgba(34,194,122,.22);color:#5ee0a3}.brow.l .bres{background:rgba(240,71,91,.22);color:#ff8a97}
+.bteams{display:flex;align-items:center;gap:4px;margin-top:4px;flex-wrap:wrap}.bt .tok{width:30px;height:30px}.bt.me .tok{box-shadow:0 0 0 2px var(--yel)}
 .setsum{display:none}
 @media(max-width:700px){.board{grid-template-columns:1fr 1fr!important;gap:8px!important;margin-top:10px!important}.team{padding:10px 8px!important}.team h3{font-size:16px!important;flex-wrap:wrap}.team h3 small{font-size:11px!important;display:block}.team .lbl{font-size:11px;margin:4px 0 2px}.slots{gap:4px!important}.slot{min-height:58px!important;font-size:10px!important;padding:2px!important}.slot.ban,.slots#ub .slot,.slots#eb .slot{min-height:40px!important}.slot.f .tok{width:42px;height:42px}.slot.f i{display:none}.slot.f span{font-size:11px}#eb .note,.ebnote{font-size:10px}}
 @media(max-width:700px){.setsum{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;background:none;border:0;color:var(--ink);padding:2px;text-align:left;cursor:pointer}
