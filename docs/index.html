@@ -133,7 +133,7 @@ nav a[aria-current=page]{background:var(--yel);color:#111;border-color:#0b1a4a;b
   <div class="team e"><h3>상대 팀 <small id="eord"></small></h3><div class="lbl">밴</div><div class="slots" id="eb"></div><div class="lbl">픽</div><div class="slots" id="ep"></div></div>
  </div>
  <div class="card quick" id="quick">
-  <div class="qhead"><div class="qturn"><small class="mute">지금 입력</small><b id="qturn">-</b></div>
+  <div class="qhead"><div class="qturn"><small class="mute">지금 입력</small><b id="qturn">-</b><small id="qwp"></small></div>
    <input id="qq" class="inp" placeholder="초성·이름 검색 (ㅁㅅㅌ)" autocomplete="off" enterkeyhint="done">
    <button class="btn" id="undo" title="되돌리기 (Backspace)">↶ 되돌리기</button></div>
   <div class="qstrip" id="qstrip"></div>
@@ -685,7 +685,11 @@ function qOrder(){const mi=S.map,U=used(),q=$('#qq').value.trim();
  l.sort((x,y)=>((x.en in ri)?-1e6+ri[x.en]:-lik(x))-((y.en in ri)?-1e6+ri[y.en]:-lik(y)));
  return{l:q?l.slice(0,30):l.slice(0,24),ri}}
 // 패드 안 미니 보드: 스크롤 안 올려도 지금 밴픽 상태가 보이고, 눌러서 고칠 수 있음
-function qStrip(){const el=$('#qstrip');if(!el)return;const a=S.act||[];
+// 지금까지 고른 픽으로 본 예상 승률 (픽이 하나라도 있으면)
+function qWP(){const el=$('#qwp');if(!el)return;const u=S.up.filter(Boolean).map(n=>BY[n]),e=S.ep.filter(Boolean).map(n=>BY[n]);
+ if(!MD.on||(!u.length&&!e.length)){el.textContent='';return}const w=teamWP(u,e,S.map);
+ el.innerHTML=`우리 예상 승률 <b style="color:${w>=.5?'var(--good)':'var(--red)'}">${(w*100).toFixed(1)}%</b>${u.length+e.length<6?' (지금까지)':''}`}
+function qStrip(){qWP();const el=$('#qstrip');if(!el)return;const a=S.act||[];
  const cell=(k,i)=>{const n=S[k][i],on=a[0]===k&&a[1]===i;return`<button class="qs${on?' on':''}${k.endsWith('b')?' b':''}" data-qk="${k}" data-qi="${i}" title="${n?esc(BY[n].ko)+' 지우기':'이 칸 입력'}">${n?tok(BY[n]):''}</button>`};
  const row=(k)=>[0,1,2].map(i=>cell(k,i)).join('');
  el.innerHTML=`<div class="qside u">${banOn()?row('ub'):''}<span class="sep"></span>${row('up')}</div><b class="vs">VS</b><div class="qside e">${row('ep')}<span class="sep"></span>${ebOn()?row('eb'):''}</div>`}
