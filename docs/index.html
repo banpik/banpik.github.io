@@ -131,6 +131,15 @@ nav a[aria-current=page]{background:var(--yel);color:#111;border-color:#0b1a4a;b
   <div class="team u"><h3>우리 팀 <small id="uord"></small></h3><div class="lbl">밴</div><div class="slots" id="ub"></div><div class="lbl">픽</div><div class="slots" id="up"></div></div>
   <div class="team e"><h3>상대 팀 <small id="eord"></small></h3><div class="lbl">밴</div><div class="slots" id="eb"></div><div class="lbl">픽</div><div class="slots" id="ep"></div></div>
  </div>
+ <div class="card quick" id="quick">
+  <div class="qhead"><div class="qturn"><small class="mute">지금 입력</small><b id="qturn">-</b></div>
+   <input id="qq" class="inp" placeholder="초성·이름 검색 (ㅁㅅㅌ)" autocomplete="off" enterkeyhint="done">
+   <button class="btn" id="undo" title="되돌리기 (Backspace)">↶ 되돌리기</button></div>
+  <div class="qstrip" id="qstrip"></div>
+  <div id="qskip" hidden style="margin-top:8px"><button class="btn" id="skipban">밴 건너뛰고 픽으로 →</button></div>
+  <div class="qgrid" id="qgrid"></div>
+  <p class="mute qhint" id="qhint"></p>
+ </div>
  <div class="row-btns" style="display:flex;flex-wrap:wrap;gap:8px;margin-top:14px">
   <button class="btn" id="reset">밴픽 초기화</button><button class="btn" id="share">밴픽 링크 복사</button>
   <span id="rulenote" class="mute" style="align-self:center;font-size:14px"></span>
@@ -232,11 +241,8 @@ body.hasbar{padding-bottom:76px}
     <h2 style="font-size:24px">조합 분석</h2>
     <div class="an" id="an"></div>
    </div>
-   <div class="card">
-    <h2 style="font-size:24px">브롤러 직접 넣기</h2>
-    <p class="mute" style="margin:4px 0 0;font-size:13px">노란 테두리 칸을 누른 다음 브롤러를 골라. 팀원이나 상대가 고른 걸 넣을 때 써.</p>
-    <input id="q" class="inp" style="margin-top:10px" placeholder="이름 검색 (예: 행크, bolt)" autocomplete="off">
-    <div class="grid" id="grid"></div>
+   <div class="card" hidden>
+    <input id="q" class="inp" autocomplete="off"><div class="grid" id="grid"></div>
    </div>
   </div>
  </div>
@@ -453,8 +459,11 @@ try{Object.assign(ACC,JSON.parse(localStorage.getItem('bpl-acc')||'{}'))}catch(e
 try{const o=JSON.parse(localStorage.getItem('bpl-own')||'[]');if(o.length&&!Object.keys(ACC.b).length)o.forEach(n=>ACC.b[n]={p:11})}catch(e){}
 const save=()=>{try{localStorage.setItem('bpl-draft2',JSON.stringify(S));localStorage.setItem('bpl-acc',JSON.stringify(ACC))}catch(e){}};
 E.bind(S,ACC);
-if(!S.act||S[S.act[0]]?.[S.act[1]])S.act=nextAct();
-const fixAct=()=>{if(S.act&&((S.act[0]==='ub'&&!banOn())||(S.act[0]==='eb'&&!ebOn())))S.act=nextAct()};
+// 밴이 있는 구간이면 밴부터 입력(실제 경쟁전 순서). 밴을 안 쓰면 '밴 건너뛰기'
+const emptyAll=()=>!['ub','eb','up','ep'].some(k=>S[k].some(Boolean));
+const startAct=()=>banOn()&&emptyAll()&&!S.skipBan?['ub',0]:nextAct();
+if(!S.act||S[S.act[0]]?.[S.act[1]])S.act=startAct();
+const fixAct=()=>{if(S.act&&((S.act[0]==='ub'&&!banOn())||(S.act[0]==='eb'&&!ebOn())))S.act=nextAct();else if(emptyAll())S.act=startAct()};
 
 const BNK={low:'브론즈~골드',mid:'다이아몬드',myth:'신화~전설',high:'마스터 이상'};
 $('#upd').textContent=LIVE?`${MT.band?BNK[MT.band]+' 구간':'신화 이상'} 실전 통계${MT.band&&MT.bandMix&&MT.bandMix.length?'(옆 구간 일부 섞음)':''}${MD.model?' · 예측 모델':''} ${new Date(MT.generated).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} 갱신`:(MT&&MT.basis==='all'?`신화 이상 판 모으는 중 (${(MT.hiBattles||0).toLocaleString()}/${(MT.hiMin||1500).toLocaleString()}판) · 그동안 마스터 이상 정리 데이터 사용`:`데이터 ${D.updated} 기준`);
@@ -566,7 +575,7 @@ function render(){
  const q=$('#q').value.trim().toLowerCase();
  const gk=q+'|'+[...U].join()+'|'+hasAcc()+'|'+Object.values(ACC.b).reduce((a,x)=>a+(x.p||0),0);if(gk!==GK){GK=gk;$('#grid').innerHTML=B.filter(b=>matchB(b,q)).map(b=>`<button class="bb" data-n="${esc(b.en)}" ${U.has(b.en)?'disabled':''}>${tok(b)}<span style="flex:1">${esc(b.ko)}</span>${badge(b.en)}</button>`).join('')} // 바뀐 게 없으면 브롤러 목록은 다시 안 그림(저사양 PC)
  analyze();save();
- sbar();mineCard();
+ sbar();mineCard();qRender();qFocus();
 }
 function analyze(){
  const um=S.up.filter(Boolean).map(n=>BY[n]),em=S.ep.filter(Boolean).map(n=>BY[n]);
@@ -584,8 +593,9 @@ const CHO='ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
 const cho=s=>[...s].map(c=>{const k=c.charCodeAt(0)-44032;return k>=0&&k<11172?CHO[Math.floor(k/588)]:c}).join('');
 const isCho=q=>/^[ㄱ-ㅎ\s]+$/.test(q);
 function matchB(b,q){if(!q)return true;q=q.toLowerCase().replace(/\s/g,'');const ko=b.ko.replace(/\s/g,'');return ko.includes(q)||b.en.toLowerCase().replace(/\s/g,'').includes(q)||(isCho(q)&&cho(ko).includes(q))}
+const HIST=[];
 function place(n){
- if(!S.act||used().has(n))return;const[k,i]=S.act;S[k][i]=n;
+ if(!S.act||used().has(n))return;const[k,i]=S.act;S[k][i]=n;HIST.push([k,i]);
  if(k.endsWith('b')){const nb=[['ub',0],['eb',0],['ub',1],['eb',1],['ub',2],['eb',2]].filter(([kk])=>kk==='ub'||ebOn()).find(([kk,ii])=>!S[kk][ii]);S.act=nb||nextAct()}else S.act=nextAct();
  render();
 }
@@ -614,7 +624,7 @@ $('#share').onclick=async()=>{const st={m:MAPS[S.map].n,r:S.rank,f:S.first?1:0,u
  Object.assign(S,{first:!!st.f,ub:ok(st.ub),eb:ok(st.eb),up:ok(st.up),ep:ok(st.ep)});
  if(st.r&&st.r!==S.rank){S.rank=st.r;save();history.replaceState(null,'',location.pathname+'#draft');location.reload();return}
  history.replaceState(null,'',location.pathname+'#draft');S.act=nextAct();save()}catch(e){}})();
-$('#reset').onclick=()=>{const m=S.map,r=S.rank,f=S.first,o=S.own,me=S.me;S=def();Object.assign(S,{map:m,rank:r,first:f,own:o,me});E.bind(S);S.act=nextAct();render()};
+$('#reset').onclick=()=>{const m=S.map,r=S.rank,f=S.first,o=S.own,me=S.me;S=def();Object.assign(S,{map:m,rank:r,first:f,own:o,me});E.bind(S);S.act=startAct();render()};
 $('#q').oninput=render;
 // ===== 상황별 세팅 추천 =====
 // 가젯·스타파워: 공식 설명문에서 효과(회복·실드·이동기·군중제어·체력 비례 대미지 등)를 읽고, 지금 맵·모드·상대 조합에 필요한 효과에 점수를 줌
@@ -665,6 +675,42 @@ function openBuild(en){const b=BY[en];if(!b)return;const it=IT&&IT[UP(en)];const
  $('#bd').hidden=false;document.body.style.overflow='hidden'}
 const nm2=s=>String(s).toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
 $('#bdx').onclick=()=>{$('#bd').hidden=true;document.body.style.overflow=''};$('#bd').onclick=e=>{if(e.target.id==='bd'){$('#bd').hidden=true;document.body.style.overflow=''}};
+// ===== 빠른 입력 패드: 지금 차례에 맞는 브롤러를 한 번 탭으로 =====
+// 우리 픽·밴 차례면 추천 순서, 상대 차례면 '이 맵에서 상대가 꺼낼 만한' 순서로 위에 깔아두고, 드문 브롤러만 검색
+function qOrder(){const mi=S.map,U=used(),q=$('#qq').value.trim();
+ const ri=Object.fromEntries(REC.map((x,i)=>[x.b.en,i]));
+ const lik=b=>MD.on?(MD.S[mi][b.en].g||0)+strength(b,mi)*400:(b.mr?100-b.mr:0);
+ let l=B.filter(b=>!U.has(b.en)&&matchB(b,q));
+ l.sort((x,y)=>((x.en in ri)?-1e6+ri[x.en]:-lik(x))-((y.en in ri)?-1e6+ri[y.en]:-lik(y)));
+ return{l:q?l.slice(0,30):l.slice(0,24),ri}}
+// 패드 안 미니 보드: 스크롤 안 올려도 지금 밴픽 상태가 보이고, 눌러서 고칠 수 있음
+function qStrip(){const el=$('#qstrip');if(!el)return;const a=S.act||[];
+ const cell=(k,i)=>{const n=S[k][i],on=a[0]===k&&a[1]===i;return`<button class="qs${on?' on':''}${k.endsWith('b')?' b':''}" data-qk="${k}" data-qi="${i}" title="${n?esc(BY[n].ko)+' 지우기':'이 칸 입력'}">${n?tok(BY[n]):''}</button>`};
+ const row=(k)=>[0,1,2].map(i=>cell(k,i)).join('');
+ el.innerHTML=`<div class="qside u">${banOn()?row('ub'):''}<span class="sep"></span>${row('up')}</div><b class="vs">VS</b><div class="qside e">${row('ep')}<span class="sep"></span>${ebOn()?row('eb'):''}</div>`}
+$('#qstrip').onclick=e=>{const t=e.target.closest('[data-qk]');if(!t)return;const k=t.dataset.qk,i=+t.dataset.qi;if(S[k][i])S[k][i]=null;S.act=[k,i];render()};
+function qRender(){const el=$('#qgrid');if(!el)return;
+ if(!S.act){$('#qturn').textContent='밴픽 끝';qStrip();$('#qskip').hidden=true;el.innerHTML='<p class="mute" style="grid-column:1/-1;margin:4px 0">다 입력했어. 아래 조합 분석을 봐. 잘못 넣었으면 되돌리기.</p>';return}
+ $('#qturn').textContent=actLabel();$('#qskip').hidden=!S.act[0].endsWith('b');qStrip();const{l,ri}=qOrder(),side=S.act[0][0];
+ el.innerHTML=l.map((b,i)=>{const r=b.en in ri?ri[b.en]:-1;return`<button class="qt${r>=0&&r<6?' hot':''}${side==='e'?' en':''}" data-qn="${esc(b.en)}">${tok(b)}<span>${esc(b.ko)}</span>${r>=0&&r<6?`<i>${r+1}</i>`:''}</button>`}).join('')||'<p class="mute" style="grid-column:1/-1">찾는 브롤러가 없어.</p>';
+ $('#qhint').textContent=(S.act[0]==='up'?'노란 테두리 = 추천 순위. ':S.act[0]==='ep'?'상대가 이 맵에서 자주 꺼내는 순서야. ':'밴 추천 순서야. ')+(matchMedia('(pointer:fine)').matches?'PC: 그냥 타자 치면 검색 · Enter 입력 · Backspace 되돌리기 · 숫자 1~6 추천 바로 넣기':'');}
+function undo(){const h=HIST.pop();if(!h){const o=order().filter(([k,i])=>S[k][i]);const last=[...['ub','eb'].flatMap(k=>[0,1,2].map(i=>[k,i])).filter(([k,i])=>S[k][i]),...o].pop();if(!last)return;S[last[0]][last[1]]=null;S.act=last}else{S[h[0]][h[1]]=null;S.act=h}render()}
+$('#undo').onclick=undo;
+$('#skipban').onclick=()=>{S.act=nextAct();render()};
+$('#qq').oninput=qRender;
+$('#qgrid').onclick=e=>{const t=e.target.closest('[data-qn]');if(!t)return;place(t.dataset.qn);$('#qq').value='';qRender()};
+$('#qq').onkeydown=e=>{if(/^[1-6]$/.test(e.key)&&!$('#qq').value&&REC[+e.key-1]&&S.act){place(REC[+e.key-1].b.en);e.preventDefault();return}
+ if(e.key==='Enter'){const f=$('#qgrid [data-qn]');if(f){place(f.dataset.qn);$('#qq').value='';qRender()}e.preventDefault()}
+ else if(e.key==='Backspace'&&!$('#qq').value){undo();e.preventDefault()}else if(e.key==='Escape'){$('#qq').value='';qRender();$('#qq').blur()}};
+// PC: 아무 데서나 글자를 치면 검색칸으로, 숫자 1~6은 추천 n번째 바로 넣기
+document.addEventListener('keydown',e=>{if(location.hash&&!location.hash.startsWith('#draft'))return;const t=e.target;if(t.matches&&t.matches('input,textarea,select'))return;if(e.ctrlKey||e.metaKey||e.altKey)return;
+ if(!$('#pk').hidden||!$('#mp').hidden||!$('#bd').hidden)return;
+ if(/^[1-6]$/.test(e.key)&&REC[+e.key-1]&&S.act){place(REC[+e.key-1].b.en);e.preventDefault();return}
+ if(e.key==='Backspace'){undo();e.preventDefault();return}
+ if((e.key.length===1&&/[\p{L}]/u.test(e.key))||e.key==='Process'||e.keyCode===229){$('#qq').focus()}});
+// PC에선 검색칸에 커서를 계속 둬서 한글 입력기도 바로 먹게
+const FINE=matchMedia('(pointer:fine)').matches;
+function qFocus(){if(!FINE||(location.hash&&!location.hash.startsWith('#draft')))return;const a=document.activeElement;if(a&&a!==document.body&&a.id!=='qq'&&a.matches('input,select,textarea'))return;if(!$('#pk').hidden||!$('#mp').hidden||!$('#bd').hidden)return;$('#qq').focus({preventScroll:true})}
 function actLabel(){const a=S.act;if(!a)return'드래프트 완료';const side=a[0][0]==='u'?'우리':'상대';if(a[0].endsWith('b'))return`${side} 밴`;const n=order().findIndex(x=>x[0]===a[0]&&x[1]===a[1])+1;return`${side} ${n}번째 픽${a[0]==='up'&&a[1]===S.me?' (나)':''}`}
 let PKS='rec';
 function pkGrid(){const q=$('#pkq').value.trim(),U=used(),mi=S.map;
@@ -923,7 +969,7 @@ function home(){const el=$('#homebody');if(!el)return;
  let rise=[];if(MT&&MT.trend&&LIVE){const tot2=MT.trend.reduce((a,x)=>a+x[1],0)||1,totA=MT.trend.reduce((a,x)=>a+(x[3]||0),0)||1;
   rise=MT.trend.map(([n,g,w,gA])=>{const b=BYU[n];if(!b||!gA)return null;return[b,g/tot2-gA/totA,(w+20)/(g+40)]}).filter(Boolean).sort((x,y)=>y[1]-x[1]).slice(0,6)}
  const top=B.slice().sort((a,c)=>(a.mr||999)-(c.mr||999)).slice(0,8);
- el.innerHTML=`<div class="card hhero"><div><h2 style="font-size:26px">밴픽, 이제 고민하지 말자</h2><p class="mute" style="margin:6px 0 0">${MT&&MT.band?BN2[MT.band]+' 구간':'신화 이상'} 실전 판으로 지금 맵·상대 조합·내 계정에 맞는 픽과 밴을 골라줘.${se&&se.season?` 새 시즌(${se.season.slice(5).replace('-','/')}~) 판 ${fmt(se.newBattles||0)}개 반영 중.`:''}</p></div>
+ el.innerHTML=`<div class="card hhero"><div><h2 style="font-size:26px">경쟁전 밴픽 도우미</h2><p class="mute" style="margin:6px 0 0">${MT&&MT.band?BN2[MT.band]+' 구간':'신화 이상'} 실전 판으로 지금 맵·상대 조합·내 계정에 맞는 픽과 밴을 골라줘.${se&&se.season?` 새 시즌(${se.season.slice(5).replace('-','/')}~) 판 ${fmt(se.newBattles||0)}개 반영 중.`:''}</p></div>
   <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn y" href="#draft" style="display:inline-flex;align-items:center;text-decoration:none">밴픽 시작하기</a><a class="btn" href="#player" style="display:inline-flex;align-items:center;text-decoration:none">내 계정 연결</a><a class="btn" href="#brawler" style="display:inline-flex;align-items:center;text-decoration:none">카운터 찾기</a></div></div>
  <div class="hgrid"><div class="card" id="today"></div>
   <div class="card"><h2 class="ttl">요즘 뜨는 브롤러</h2><p class="mute" style="margin:4px 0 8px;font-size:13px">최근 이틀 신화 이상 판에서 등장이 가장 많이 늘어난 브롤러</p>${rise.length?rise.map(([b,d,wr])=>`<button class="bb" data-bsel2="${esc(b.en)}" style="width:100%;margin-top:6px">${tok(b)}<span style="flex:1;text-align:left">${esc(b.ko)}<br><small class="mute">등장 ${d>=0?'+':''}${(d*100).toFixed(1)}%p · 최근 승률 ${(wr*100).toFixed(1)}%</small></span></button>`).join(''):'<p class="mute">데이터를 모으는 중이야.</p>'}</div>
@@ -1029,6 +1075,30 @@ nav a[aria-current=page]{background:rgba(255,201,60,.14)!important;color:var(--y
 .calib{margin:12px 0;padding:12px;border-radius:12px;background:#0e1529;border:1px solid var(--line);display:flex;flex-direction:column;gap:6px}
 .cb{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;font-size:14px;padding:6px 8px;border-radius:8px;background:#121a30}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}.vbox{background:#0e1529;border:1px solid var(--line);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column}.vbox b{font-size:22px}.vbox b small{font-size:14px;color:var(--mute)}
+.quick{margin-top:14px;padding:12px!important}
+.qhead{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}
+.qturn{display:flex;flex-direction:column;line-height:1.15;min-width:120px}.qturn b{font-size:17px;color:var(--yel)}
+.qhead .inp{min-height:44px}
+.qgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr));gap:6px;margin-top:10px}
+.qt{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 2px 5px;border:1px solid var(--line);border-radius:12px;background:#111a30;color:var(--ink);font-size:12px;font-weight:700;cursor:pointer;transition:transform .06s,border-color .12s}
+.qt:hover{border-color:#3a4c7c}.qt:active{transform:scale(.95)}
+.qt .tok{width:48px;height:48px;border-radius:12px}
+.qt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.qt.hot{border:2px solid var(--yel);background:linear-gradient(180deg,rgba(255,201,60,.16),#111a30)}
+.qt.en.hot{border-color:#ff7a88;background:linear-gradient(180deg,rgba(240,71,91,.16),#111a30)}
+.qt i{position:absolute;top:3px;left:4px;font-style:normal;font-size:11px;font-weight:900;background:var(--yel);color:#141414;border-radius:6px;padding:0 5px}
+.qt.en i{background:#ff7a88}
+.qstrip{display:flex;align-items:center;gap:6px;margin-top:10px;overflow-x:auto}
+.qside{display:flex;gap:4px;align-items:center}.qside .sep{width:6px}
+.qs{width:38px;height:38px;flex:none;border-radius:10px;border:1px dashed rgba(255,255,255,.25);background:rgba(5,10,25,.3);padding:0;display:grid;place-items:center;cursor:pointer}
+.qside.u .qs{background:rgba(52,102,240,.25)}.qside.e .qs{background:rgba(240,71,91,.22)}
+.qs.b{width:30px;height:30px;opacity:.85}
+.qs .tok{width:100%;height:100%;border-radius:9px}
+.qs.on{border:2px solid var(--yel);box-shadow:0 0 0 2px rgba(255,201,60,.3)}
+.vs{font-size:12px;color:var(--mute)}
+@media(max-width:700px){.qs{width:32px;height:32px}.qs.b{width:22px;height:22px;border-radius:7px}.qside{gap:3px}.qstrip{gap:4px;justify-content:center}}
+.qhint{font-size:12px;margin:8px 0 0}
+@media(max-width:700px){.qhead{grid-template-columns:1fr auto}.qturn{grid-column:1/-1;flex-direction:row;gap:8px;align-items:baseline}.qgrid{grid-template-columns:repeat(4,1fr)}.qt .tok{width:44px;height:44px}#maphero{display:none}}
 .seasonbar{margin:10px 0 0;padding:8px 12px;border-radius:12px;background:rgba(52,102,240,.14);border:1px solid rgba(52,102,240,.35);font-size:13px}
 </style>
 </body>
