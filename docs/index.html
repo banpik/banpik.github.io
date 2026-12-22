@@ -567,16 +567,21 @@ function render(){
   if(side==='u'&&!isMe)sub+=' 팀원 계정은 모르니까 전체 브롤러에서 골랐어.';
   list=E.recList(side,isMe);weak=list.weak;
  }
+ const persCtx=!!(a&&a[0]==='up'&&a[1]===S.me&&ACC.tag&&histN()>=5);
+ if(persCtx&&persOn()){const M=mastery();list.forEach(x=>{const m=M[x.b.en];if(m&&m.n>=2){x.my=m;x.s+=2.8*m.adj;if(x.wp)x.wp=Math.min(.95,Math.max(.05,x.wp+m.adj*.7))}})}
  list.sort((x,y)=>y.s-x.s);list=list.slice(0,8);REC=list;
  const mx=list.length?Math.max(...list.map(x=>x.s)):1,mn=list.length?Math.min(...list.map(x=>x.s)):0;
  $('#rtitle').textContent=title;
  $('#rsub').textContent=sub;
+ {let t=$('#perst');if(!t){t=document.createElement('label');t.id='perst';t.className='perst';$('#rtitle').parentNode.appendChild(t)}
+  t.hidden=!persCtx;if(persCtx)t.innerHTML=`<input type="checkbox" ${persOn()?'checked':''}><span>개인 맞춤</span><small class="mute">내 경쟁전 ${histN()}판 반영</small>`;
+  const cb=t.querySelector('input');if(cb)cb.onchange=()=>{localStorage.setItem('bpl-pers',cb.checked?'1':'0');render()}}
  const badge=n=>hasAcc()?`<span class="pw ${usable(n)?'ok':''}">${pw(n)===12?'무료':pw(n)||'-'}</span>`:'';
  const meCtx=!!(a&&a[0]==='up'&&a[1]===S.me),banCtx=!!(a&&a[0].endsWith('b'));
  const riskSet=new Set(S.rank==='mid'?B.filter(b=>!U.has(b.en)).map(b=>({b,...banScore(b)})).sort((x,y)=>y.s-x.s).slice(0,3).map(x=>x.b.en):[]);
  const floor=list.length?list[list.length-1].s:0;
  const wk=weak.filter(x=>x.s>floor).slice(0,3);
- $('#rec').innerHTML=(list.map((x,i)=>`<button class="ri" data-n="${esc(x.b.en)}"><span class="rk">${i+1}</span><span><span class="nm">${tok(x.b)}<b>${esc(x.b.ko)}</b>${meCtx?badge(x.b.en):''}${cp(x.b.c)}<small>메타 ${x.b.mt}</small>${x.conf&&!banCtx?`<span class="cf ${x.conf[1]}" title="이 맵 유효 표본 약 ${Math.round(x.ne||0).toLocaleString()}판">신뢰도 ${x.conf[0]}</span>`:''}${x.R.some(r=>r[0]==='후픽용')?'<span class="late">후픽용</span>':''}${banCtx||!IT?'':`<span class="setb" data-set="${esc(x.b.en)}" role="button" tabindex="0">세팅</span>`}</span>${x.why?`<p class="why">${esc(x.why)}</p>`:''}<div class="bar"><span style="width:${Math.round(30+70*(x.s-mn)/((mx-mn)||1))}%"></span></div><div class="chips">${x.wp&&!banCtx?chip(`예상 승률 ${(x.wp*100).toFixed(1)}%`,x.wp>=.5?'g':'r'):''}${x.R.filter(r=>r[0]!=='후픽용').slice(0,3).map(r=>chip(r[0],r[1])).join('')}${banCtx?'':(()=>{const ln=laneFor(x.b,MAPS[S.map]);return ln?chip('맡을 라인: '+ln):''})()}${riskSet.has(x.b.en)&&meCtx?chip('상대가 밴할 수도 있음','r'):''}</div></span><span class="add">넣기</span></button>`).join('')||'<p class="mute">모든 칸이 찼어.</p>')
+ $('#rec').innerHTML=(list.map((x,i)=>`<button class="ri" data-n="${esc(x.b.en)}"><span class="rk">${i+1}</span><span><span class="nm">${tok(x.b)}<b>${esc(x.b.ko)}</b>${meCtx?badge(x.b.en):''}${cp(x.b.c)}<small>메타 ${x.b.mt}</small>${x.conf&&!banCtx?`<span class="cf ${x.conf[1]}" title="이 맵 유효 표본 약 ${Math.round(x.ne||0).toLocaleString()}판">신뢰도 ${x.conf[0]}</span>`:''}${x.R.some(r=>r[0]==='후픽용')?'<span class="late">후픽용</span>':''}${banCtx||!IT?'':`<span class="setb" data-set="${esc(x.b.en)}" role="button" tabindex="0">세팅</span>`}</span>${x.why?`<p class="why">${esc(x.why)}</p>`:''}<div class="bar"><span style="width:${Math.round(30+70*(x.s-mn)/((mx-mn)||1))}%"></span></div><div class="chips">${x.my?chip(`내 숙련 ${x.my.adj>=0?'+':''}${(x.my.adj*100).toFixed(1)} · ${x.my.n}판`,x.my.adj>=.01?'g':x.my.adj<=-.01?'r':''):''}${x.R.filter(r=>r[0]!=='후픽용').slice(0,3).map(r=>chip(r[0],r[1])).join('')}${banCtx?'':(()=>{const ln=laneFor(x.b,MAPS[S.map]);return ln?chip('맡을 라인: '+ln):''})()}${riskSet.has(x.b.en)&&meCtx?chip('상대가 밴할 수도 있음','r'):''}</div></span><span class="rcol">${x.wp&&!banCtx?`<b class="bwp ${x.wp>=.5?'g':'r'}" title="예상 승률">${(x.wp*100).toFixed(0)}<small>%</small></b>`:''}<span class="add">넣기</span></span></button>`).join('')||'<p class="mute">모든 칸이 찼어.</p>')
   +(wk.length?`<div class="weak"><b>파워가 부족해서 뺀 브롤러</b><div class="chips">${wk.map(x=>chip(`${x.b.ko} (${pwTxt(x.b.en)})`,'r')).join('')}</div><small>이 맵에서는 위 추천보다 점수가 높아. 파워 11까지 키우면 다음부터 쓸 수 있어.</small></div>`:'');
  // grid
  const q=$('#q').value.trim().toLowerCase();
@@ -826,7 +831,24 @@ async function loadBattles(){const el=$('#blout');if(!el)return;if(!CFG.worker||
  try{const r=await fetch(CFG.worker.replace(/\/$/,'')+'/battles/'+encodeURIComponent(ACC.tag));const j=await r.json().catch(()=>({}));
   if(r.status===404&&/형식/.test(j.error||'')){el.innerHTML='<p class="mute">태그 조회 서버 코드를 새 버전으로 바꾸면 여기에 최근 경쟁전 판이 나와.</p>';return}
   if(!r.ok)throw new Error(j.error||r.status);renderBattles(j.battles||[])}catch(e){el.innerHTML=`<p style="color:var(--red)">최근 판을 불러오지 못했어: ${esc(e.message||e)}</p>`}}
-function renderBattles(bs){const el=$('#blout');if(!bs.length){el.innerHTML='<p class="mute">최근 25판 안에 경쟁전 판이 없어. 경쟁전을 몇 판 하고 다시 눌러봐.</p>';return}
+// ===== 개인 맞춤: 내 경쟁전 기록을 쌓아서 브롤러별 '내 숙련'(예상보다 얼마나 더 이기나) 계산 =====
+const HK=()=>'bpl-hist-'+(ACC.tag||'');
+function histGet(){try{return JSON.parse(localStorage.getItem(HK())||'{}')}catch(e){return{}}}
+function histAdd(bs){if(!ACC.tag)return;const H=histGet();let add=0;
+ for(const bt of bs){if(H[bt.time])continue;const md=MCODE[bt.mode],mi=MAPS.findIndex(M=>M.n===bt.map&&M.m===md);
+  const T=bt.teams.map(t=>t.map(x=>({x,b:BYU[UP(x.brawler||'')]})));const ours=T[bt.mine],th=T[1-bt.mine];
+  const me=ours.find(o=>o.x.tag==='#'+ACC.tag);if(!me||!me.b)continue;const res=bt.result==='victory'?1:bt.result==='defeat'?0:null;if(res==null)continue;
+  const ok=ours.every(o=>o.b)&&th.every(o=>o.b);const wp=MD.on&&mi>=0&&ok?teamWP(ours.map(o=>o.b),th.map(o=>o.b),mi):.5;
+  H[bt.time]=[me.b.en,res,+wp.toFixed(3)];add++}
+ const ks=Object.keys(H).sort().slice(-300),o={};ks.forEach(k=>o[k]=H[k]);try{localStorage.setItem(HK(),JSON.stringify(o))}catch(e){}MAST=null;return add}
+let MAST=null;
+function mastery(){if(MAST)return MAST;const m={};for(const [en,res,wp] of Object.values(histGet())){const x=m[en]||(m[en]={n:0,r:0,w:0});x.n++;x.r+=res-wp;x.w+=res}
+ for(const x of Object.values(m))x.adj=Math.max(-.08,Math.min(.08,x.r/(x.n+10)));return MAST=m}
+const persOn=()=>localStorage.getItem('bpl-pers')!=='0';
+function histN(){return Object.keys(histGet()).length}
+async function syncHist(){if(!CFG.worker||!ACC.tag)return;const k='bpl-hsync-'+ACC.tag;if(Date.now()-(+localStorage.getItem(k)||0)<10*60e3)return;
+ try{const r=await fetch(CFG.worker.replace(/\/$/,'')+'/battles/'+encodeURIComponent(ACC.tag));if(!r.ok)return;const j=await r.json();localStorage.setItem(k,Date.now());if(histAdd(j.battles||[]))render()}catch(e){}}
+function renderBattles(bs){histAdd(bs);const el=$('#blout');if(!bs.length){el.innerHTML='<p class="mute">최근 25판 안에 경쟁전 판이 없어. 경쟁전을 몇 판 하고 다시 눌러봐.</p>';return}
  let W=0,EW=0,N=0;const lossBy={},lossMap={};
  const rows=bs.map(bt=>{const md=MCODE[bt.mode],mi=MAPS.findIndex(M=>M.n===bt.map&&M.m===md);
   const T=bt.teams.map(t=>t.map(x=>({x,b:BYU[UP(x.brawler||'')]})));const ours=T[bt.mine],th=T[1-bt.mine];
@@ -855,7 +877,7 @@ async function loadAcc(t,loud){
   const nb={};let n=0;
   for(const x of j.brawlers||[]){const b=BYU[UP(x.name)];if(!b)continue;nb[b.en]={p:Math.max(0,Math.min(11,+x.power||0)),tr:+x.trophies||0,f:fav(b.en),it:[...(x.gadgets||[]),...(x.starPowers||[]),...(x.gears||[])].map(s=>String(s).toUpperCase())};n++}
   for(const k in ACC.b)if(ACC.b[k].f&&!nb[k])nb[k]={p:0,f:true};
-  ACC.b=nb;ACC.tag=t;ACC.name=j.name;ACC.at=Date.now();save();acct();render();loadBattles();
+  ACC.b=nb;ACC.tag=t;ACC.name=j.name;ACC.at=Date.now();save();acct();render();loadBattles();MAST=null;
   try{const L=JSON.parse(localStorage.getItem('bpl-tags')||'[]').filter(x=>x.t!==t);L.unshift({t,n:j.name});localStorage.setItem('bpl-tags',JSON.stringify(L.slice(0,5)))}catch(e){}rtags();
   msg.style.color='var(--good)';msg.textContent=`${j.name} 계정을 불러왔어. 브롤러 ${n}명, 경쟁전에 쓸 수 있는 브롤러 ${B.filter(b=>usable(b.en)).length}명. 밴픽 도우미에 바로 반영돼.`;
  }catch(e){if(loud){msg.style.color='var(--red)';msg.textContent='계정을 불러오지 못했어: '+(e.message||e)}}
@@ -1020,13 +1042,20 @@ function home(){const el=$('#homebody');if(!el)return;
   rise=MT.trend.map(([n,g,w,gA])=>{const b=BYU[n];if(!b||!gA)return null;return[b,g/tot2-gA/totA,(w+20)/(g+40)]}).filter(Boolean).sort((x,y)=>y[1]-x[1]).slice(0,6)}
  const top=B.slice().sort((a,c)=>(a.mr||999)-(c.mr||999)).slice(0,8);
  el.innerHTML=`<div class="card hhero"><div><h2 style="font-size:26px">경쟁전 밴픽 도우미</h2><p class="mute" style="margin:6px 0 0">${MT&&MT.band?BN2[MT.band]+' 구간':'신화 이상'} 실전 판으로 지금 맵·상대 조합·내 계정에 맞는 픽과 밴을 골라줘.${se&&se.season?` 새 시즌(${se.season.slice(5).replace('-','/')}~) 판 ${fmt(se.newBattles||0)}개 반영 중.`:''}</p></div>
-  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn y" href="#draft" style="display:inline-flex;align-items:center;text-decoration:none">밴픽 시작하기</a><a class="btn" href="#player" style="display:inline-flex;align-items:center;text-decoration:none">내 계정 연결</a><a class="btn" href="#brawler" style="display:inline-flex;align-items:center;text-decoration:none">카운터 찾기</a></div></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px"><a class="btn y" href="#draft" style="display:inline-flex;align-items:center;text-decoration:none">밴픽 시작하기</a><a class="btn" href="#player" style="display:inline-flex;align-items:center;text-decoration:none">내 계정 연결</a><a class="btn" href="#brawler" style="display:inline-flex;align-items:center;text-decoration:none">카운터 찾기</a></div>${CFG.worker?`<form id="htag" class="htag"><span>#</span><input class="inp" placeholder="태그 넣고 내 계정·최근 경쟁전 보기 (예: 2PP0JLRG)" autocomplete="off" autocapitalize="characters"><button class="btn y">검색</button></form>`:''}</div>
  <div class="hgrid"><div class="card" id="today"></div>
   <div class="card"><h2 class="ttl">요즘 뜨는 브롤러</h2><p class="mute" style="margin:4px 0 8px;font-size:13px">최근 이틀 신화 이상 판에서 등장이 가장 많이 늘어난 브롤러</p>${rise.length?rise.map(([b,d,wr])=>`<button class="bb" data-bsel2="${esc(b.en)}" style="width:100%;margin-top:6px">${tok(b)}<span style="flex:1;text-align:left">${esc(b.ko)}<br><small class="mute">등장 ${d>=0?'+':''}${(d*100).toFixed(1)}%p · 최근 승률 ${(wr*100).toFixed(1)}%</small></span></button>`).join(''):'<p class="mute">데이터를 모으는 중이야.</p>'}</div>
   <div class="card"><h2 class="ttl">지금 메타 TOP 8</h2><p class="mute" style="margin:4px 0 8px;font-size:13px">맵 24개에서 꾸준히 센 순서 · <a href="#tier">전체 티어표</a></p><div class="topgrid">${top.map(b=>`<button class="bb" data-bsel2="${esc(b.en)}">${tok(b)}<span style="flex:1;text-align:left">${esc(b.ko)}<br><small class="mute">${esc(b.mt||'')}</small></span></button>`).join('')}</div></div></div>
  <div class="card" style="margin-top:14px"><h2 class="ttl">지금 경쟁전 맵</h2><p class="mute" style="margin:4px 0 0;font-size:13px">맵을 누르면 그 맵으로 밴픽 도우미가 열려.</p></div>
- <div class="maps2">${MAPS.map((m,i)=>mapCard(m,i)).join('')}</div>`;
- todayCard()}
+ <div class="maps2">${MAPS.map((m,i)=>mapCard(m,i)).join('')}</div>
+ <div class="hgrid" style="margin-top:14px"><div class="card" id="hrank"><h2 class="ttl">한국 트로피 랭킹</h2><p class="mute">불러오는 중…</p></div>
+  <div class="card"><h2 class="ttl">무료 보상 챙기기</h2><p class="mute" style="margin:4px 0 10px;font-size:13px">슈퍼셀 스토어에 슈퍼셀 ID로 로그인하면 매일 무료 상품을 받을 수 있어. 게임 안 상점의 무료 상자도 잊지 마.</p>
+   <a class="btn y" href="https://store.supercell.com/brawlstars" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none">슈퍼셀 스토어 열기</a></div></div>`;
+ todayCard();
+ {const f=$('#htag');if(f)f.onsubmit=e=>{e.preventDefault();const t=f.querySelector('input').value.trim().toUpperCase().replace(/^#/,'').replace(/O/g,'0');if(!t)return;$('#tag').value='#'+t;location.hash='#player';setTimeout(()=>loadAcc(t,true),50)}}
+ fetch('rank.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{const el=$('#hrank');if(!el)return;if(!j||!j.kr){el.innerHTML='<h2 class="ttl">한국 트로피 랭킹</h2><p class="mute">다음 업데이트 때 채워져.</p>';return}
+  const row=x=>`<div class="rkrow${x[0]<=5?' top':''}"><span class="rkn">${x[0]}</span><b>${esc(x[1])}</b><small class="mute">${esc(x[3])}</small><span class="rkt">${fmt(x[2])}</span></div>`;
+  el.innerHTML=`<h2 class="ttl">한국 트로피 랭킹</h2><p class="mute" style="margin:4px 0 8px;font-size:13px">공식 랭킹 · ${new Date(j.at).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit'})} 기준</p>${j.kr.slice(0,10).map(row).join('')}${j.kr.length>10?`<details><summary class="mute" style="cursor:pointer;margin-top:6px;font-size:13px">50위까지 보기</summary>${j.kr.slice(10).map(row).join('')}</details>`:''}`}).catch(()=>{})}
 document.addEventListener('click',ev=>{const t=ev.target.closest('[data-bsel2]');if(t&&!t.closest('#v-brawler')){BSEL=t.dataset.bsel2;if(location.hash==='#brawler')bview();else location.hash='#brawler';return}
  const mc=ev.target.closest('.mc2');if(mc&&(mc.closest('#v-home')||mc.closest('#v-maps'))){S.map=+mc.dataset.m;save();location.hash='#draft'}});
 function route(){
@@ -1037,7 +1066,7 @@ function route(){
  if(v==='home')home();if(v==='player'&&!window._blLoaded&&ACC.tag&&CFG.worker){window._blLoaded=1;loadBattles()}if(v==='guide'){const c=$('#calib');if(c)c.innerHTML=calibHTML()}if(v==='tier')tier();if(v==='brawler')bview();if(v==='player')acct();if(v==='draft')render();
 }
 addEventListener('hashchange',()=>{route();sbar()});
-route();
+route();setTimeout(syncHist,1500);
 }).catch(e=>{console.error(e);document.querySelector('main').insertAdjacentHTML('afterbegin','<p class="card" style="margin-top:16px"><b>데이터를 불러오지 못했어.</b> 새로고침해 줘.</p>')});
 </script>
 <style id="theme2">
@@ -1229,6 +1258,20 @@ nav a[aria-current=page]{background:transparent!important;color:#fff!important;b
 .rtags button{background:var(--sunk);border:1px solid var(--line);color:var(--ink);border-radius:6px;padding:4px 10px;font:600 13px inherit;cursor:pointer}
 .rtags button:hover{border-color:var(--line2)}
 ::selection{background:rgba(255,200,61,.35)}
+.htag{display:flex;align-items:center;gap:6px;margin-top:14px;background:var(--sunk);border:1px solid var(--line2);border-radius:9px;padding:5px 5px 5px 12px;max-width:560px}
+.htag span{color:var(--mute);font-weight:800}.htag .inp{flex:1;border:0!important;background:transparent!important;min-width:0;padding:6px 2px}
+.rkrow{display:grid;grid-template-columns:28px minmax(0,auto) minmax(0,1fr) auto;gap:8px;align-items:baseline;padding:6px 0;border-bottom:1px solid var(--line);font-size:14px}
+.rkrow b,.rkrow small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rkn{color:var(--mute);font-weight:800;text-align:right}.rkrow.top .rkn{color:var(--yel)}.rkt{font-weight:800}
+
+.ri{grid-template-columns:auto minmax(0,1fr) auto!important}
+.rcol{display:flex;flex-direction:column;align-items:flex-end;gap:6px;min-width:52px}
+.bwp{font-size:24px;font-weight:900;line-height:1;letter-spacing:-.04em}.bwp small{font-size:12px;font-weight:700;margin-left:1px}
+.bwp.g{color:var(--good)}.bwp.r{color:#ff9a9d}
+.perst{display:inline-flex;align-items:center;gap:6px;margin-left:auto;font-size:13px;font-weight:700;cursor:pointer;background:var(--sunk);border:1px solid var(--line);border-radius:7px;padding:4px 10px}
+.perst input{accent-color:var(--yel);width:15px;height:15px;margin:0}
+.ch{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@media(max-width:560px){.bwp{font-size:20px}.rcol{min-width:44px}}
+
 /* theme3 세부: 크기·뱃지·버튼 차분하게 */
 .ttl,h2.ttl,.card>h2{font-size:19px!important;font-weight:800}
 #rec~h2,.card h2{font-size:19px}

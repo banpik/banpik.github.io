@@ -300,6 +300,12 @@ async function build() {
         const pick = a => (a || []).map(x => [x.id, x.name, String(x.description || '').replace(/\s+/g, ' ').trim()]);
         items[String(b.name).toUpperCase()] = { g: pick(b.gadgets), s: pick(b.starPowers), img: b.imageUrl2 || b.imageUrl || null, id: b.id };
       }
+      // 한국 트로피 랭킹 TOP 50 (공식 API)
+      if (KEY) try {
+        const rk = await api('/rankings/kr/players?limit=50');
+        const list = (rk?.items || []).map(p => [p.rank, p.name, p.trophies, p.club?.name || '', p.icon?.id || 0]);
+        if (list.length) { await writeFile(path.join(path.dirname(OUT), 'rank.json'), JSON.stringify({ at: Date.now(), kr: list })); console.log('한국 랭킹:', list.length + '명'); }
+      } catch (e) { console.log('랭킹 실패:', e.message); }
       // Brawlify에 아직 없는 새 브롤러는 공식 API 목록(id)으로 초상화 주소를 채워
       if (KEY) try {
         const off = await api('/brawlers');
